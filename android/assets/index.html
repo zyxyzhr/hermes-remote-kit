@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>Hermes 手机端</title>
+<style>
+  :root{
+    --bg:#0f1115; --bg2:#161a21; --line:#242a34; --fg:#e8ecf3; --dim:#8b97a8;
+    --accent:#7c9cff; --user:#2a3550; --err:#3d1f24; --errfg:#ff9aa6; --ok:#48d59a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,"Noto Sans SC",Roboto,system-ui,sans-serif;
+       display:flex;flex-direction:column;height:100dvh;overscroll-behavior:none}
+  header{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
+         background:var(--bg2);border-bottom:1px solid var(--line)}
+  #who{display:flex;align-items:center;gap:7px;flex:1;min-width:0;background:none;border:0;
+       color:var(--fg);font:inherit;padding:2px 0;text-align:left;cursor:pointer}
+  #who .txt{min-width:0;overflow:hidden;flex:1}
+  #who .t1{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #who .t2{display:block;font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #who .caret{color:var(--dim);font-size:11px;flex:0 0 auto;transform:rotate(0deg)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#4b5563;transition:background .2s;flex:0 0 auto}
+  .dot.on{background:var(--ok)}
+  .dot.busy{background:var(--accent);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .iconbtn{background:none;border:0;color:var(--dim);font-size:18px;padding:6px 7px;cursor:pointer;flex:0 0 auto}
+  #log{flex:1 1 auto;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:10px;
+       -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+  /* 聊天流里的每一条都不许被 flex 压缩。
+     坑：.think 为了圆角裁剪带了 overflow:hidden，而 flex item 一旦 overflow 不是 visible，
+     min-height:auto 就退化成 0 —— 记录一长，#log 高度不够，思考块直接被压成 2px 的一条线
+     （正文气泡没有 overflow:hidden，min-height:auto 还在，所以只有思考块被压扁）。 */
+  #log > *{flex:0 0 auto}
+  .msg{max-width:86%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word;font-size:14.5px;
+       -webkit-user-select:text;user-select:text}
+  .me{align-self:flex-end;background:var(--user);border-bottom-right-radius:4px}
+  .ai{align-self:flex-start;background:var(--bg2);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .ai.err{background:var(--err);border-color:#5a2b33;color:var(--errfg)}
+  .ai.streaming:after{content:"";display:inline-block;width:6px;height:13px;background:var(--accent);
+       margin-left:3px;vertical-align:-2px;animation:pulse 1s infinite}
+  .meta{align-self:flex-start;color:var(--dim);font-size:11.5px;padding:0 4px}
+  /* 审批卡片：危险命令停下来等人点 allow */
+  .appr{align-self:stretch;max-width:100%;background:#1b1614;border:1px solid #6b4a2f;border-radius:12px;
+        padding:10px 12px;font-size:13px}
+  .appr .hd{color:#f0b46a;font-weight:600;margin-bottom:6px;display:flex;gap:6px;align-items:center}
+  .appr .cmd{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:8px;
+        font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;
+        word-break:break-all;margin:0 0 8px;max-height:150px;overflow:auto}
+  .appr .why{color:var(--dim);margin-bottom:9px}
+  .appr .row{display:flex;gap:8px;flex-wrap:wrap}
+  .appr button{flex:1 1 auto;min-width:74px;padding:9px 12px;border-radius:9px;border:1px solid var(--line);
+        background:var(--bg2);color:var(--fg);font:inherit;font-size:13.5px;cursor:pointer}
+  .appr button.allow{background:#1d3a24;border-color:#2f6b3c;color:#a8e6b8}
+  .appr button.deny{background:#3a1d24;border-color:#6b2f3c;color:#e6a8b8}
+  .appr button:disabled{opacity:.45}
+  .appr .done{color:var(--dim);font-size:12.5px}
+  /* 思考过程：生成中展开，正文一到就收起。
+     折叠态 = 单行头（固定文案「思考过程」+ 右侧字数）+ 2 行渐隐预览。
+     旧版把整段原文塞进头部标签：手机上折成 2~3 行、字数徽标被挤成竖排，
+     下面又原样重复一遍同样的文字，所以重排成「头一行 + 预览两行」。 */
+  .think{align-self:flex-start;max-width:86%;border:1px solid rgba(255,255,255,.07);
+         border-left:3px solid #2f4a6b;border-radius:12px;background:#0e131a;overflow:hidden}
+  .think .th{display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;
+         color:#93a1b5;font-size:12.5px;-webkit-user-select:none;user-select:none;
+         background:transparent}
+  .think .th .car{transition:transform .15s;font-size:14px;line-height:1;display:inline-block;
+         color:#66788f}
+  .think.open .th .car{transform:rotate(90deg)}
+  .think .th .lbl{color:#93a1b5;font-weight:500;letter-spacing:.2px}
+  .think .th .n{margin-left:auto;font-size:11px;color:#5b6879;border:0;padding:0;
+         font-variant-numeric:tabular-nums;letter-spacing:.3px}
+  /* 折叠态：固定两行高 + 底部渐隐，看得出里面有东西又不抢正文。
+     坑：-webkit-line-clamp:2 配 mask 时，Chromium 会把被裁掉的第三行照样画出来
+     （实测 v1 clamp+mask、v2 只 clamp、v4 硬 mask 三种都露出第三行残影），
+     所以不用 clamp，改成 max-height 卡两行 + overflow:hidden + 柔和 mask。 */
+  .think .prev{padding:0 12px 10px;color:#6f7d92;font-size:12px;line-height:1.55;
+         white-space:pre-wrap;word-break:break-word;
+         display:block;max-height:calc(2 * 1.55em);overflow:hidden;
+         -webkit-mask-image:linear-gradient(180deg,#000 55%,rgba(0,0,0,.5) 88%,rgba(0,0,0,.18) 100%)}
+  .think.open .prev{display:none}
+  .think .tb{display:none;padding:9px 12px 10px;color:#8b98ab;font-size:12px;line-height:1.6;
+         white-space:pre-wrap;word-break:break-word;max-height:52vh;overflow-y:auto;
+         -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .think.open .tb{display:block}
+  .think.open .th{border-bottom:1px solid rgba(255,255,255,.06)}
+  .think.live{border-left-color:var(--accent);border-color:rgba(124,140,255,.28)}
+  .think.live .th .lbl{color:var(--accent)}
+  pre{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:9px;overflow-x:auto;
+      font-size:13px;margin:6px 0;white-space:pre;-webkit-overflow-scrolling:touch}
+  code{background:#0b0d11;border-radius:4px;padding:1px 4px;font-size:13px}
+  footer{flex:0 0 auto;border-top:1px solid var(--line);background:var(--bg2);
+         padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end}
+  textarea{flex:1;resize:none;max-height:132px;min-height:40px;padding:9px 11px;border-radius:12px;
+           background:var(--bg);color:var(--fg);border:1px solid var(--line);font:inherit;outline:none;line-height:1.4}
+  textarea:focus{border-color:var(--accent)}
+  #send{flex:0 0 auto;height:40px;padding:0 16px;border-radius:12px;border:0;background:var(--accent);
+        color:#0b1020;font-weight:700;font-size:14px}
+  #stop{flex:0 0 auto;height:40px;padding:0 14px;border-radius:12px;border:1px solid #5a2b33;background:var(--err);
+        color:var(--errfg);font-size:14px;display:none}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:flex-end;justify-content:center;
+         padding:0;z-index:9}
+  .sheet.open{display:flex}
+  .card{background:var(--bg2);border:1px solid var(--line);border-radius:16px 16px 0 0;
+        padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+        width:100%;max-width:520px;max-height:88dvh;overflow-y:auto}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .card .hint{font-size:11.5px;color:var(--dim);margin:0 0 6px}
+  .card label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+  .card input{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);
+              color:var(--fg);font:inherit}
+  .row{display:flex;gap:8px;margin-top:16px}
+  .row button{flex:1;padding:11px;border-radius:11px;border:1px solid var(--line);background:var(--bg);
+              color:var(--fg);font:inherit}
+  .row button.primary{background:var(--accent);color:#0b1020;border-color:transparent;font-weight:700}
+  .backends{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .be{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line);
+      background:var(--bg);cursor:pointer}
+  .be.sel{border-color:var(--accent);background:#1b2130}
+  .be .info{flex:1;min-width:0}
+  .be .nm{font-size:14px;font-weight:600}
+  .be .sub{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .be .st{font-size:11px;flex:0 0 auto}
+  .be .st.ok{color:var(--ok)} .be .st.bad{color:var(--errfg)} .be .st.wait{color:var(--dim)}
+  .be .check{width:16px;text-align:center;color:var(--accent);font-weight:700;flex:0 0 auto}
+  .tiny{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .sep{border-top:1px solid var(--line);margin:16px 0 4px}
+</style>
+</head>
+<body>
+<header>
+  <button id="who" title="切换后端">
+    <span class="dot" id="dot"></span>
+    <span class="txt">
+      <span class="t1" id="whoName">Hermes</span>
+      <span class="t2" id="whoSub">未连接</span>
+    </span>
+    <span class="caret">▾</span>
+  </button>
+  <button class="iconbtn" id="openPanel" title="管理面板">▤</button>
+  <button class="iconbtn" id="openCfg" title="设置">⚙</button>
+</header>
+
+<div id="log"></div>
+
+<footer>
+  <textarea id="input" rows="1" placeholder="派个活…" enterkeyhint="send"></textarea>
+  <button id="stop">停止</button>
+  <button id="send">发送</button>
+</footer>
+
+<div class="sheet" id="beSheet">
+  <div class="card">
+    <h2>选择后端</h2>
+    <p class="hint">手机只做调度。默认派给选中的这台电脑本地执行；需要另一台时明确说「在另一台上」。</p>
+    <div class="backends" id="beList"></div>
+    <div class="row">
+      <button id="beRefresh">重新检测</button>
+      <button class="primary" id="beClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="card">
+    <h2>连接设置</h2>
+    <p class="hint">只作用于当前选中的后端，两边各自保存。</p>
+    <label>API Base</label>
+    <input id="cfgBase" autocomplete="off" spellcheck="false" inputmode="url">
+    <label>API Key（该后端的 mobile profile key）</label>
+    <input id="cfgKey" autocomplete="off" spellcheck="false">
+    <label>模型 / profile 名</label>
+    <input id="cfgModel" autocomplete="off" spellcheck="false">
+    <label>管理面板地址（可留空）</label>
+    <input id="cfgPanel" autocomplete="off" spellcheck="false" inputmode="url">
+    <label>会话 ID（留空则自动生成并固定）</label>
+    <input id="cfgSid" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button id="cfgClear">清空对话</button>
+      <button class="primary" id="cfgSave">保存</button>
+    </div>
+    <div class="row">
+      <button id="cfgBg">后台运行设置</button>
+    </div>
+    <div class="tiny" id="bgState"></div>
+    <div class="tiny" id="cfgInfo"></div>
+  </div>
+</div>
+
+<script>
+/*__HERMES_CONFIG__*/
+(function () {
+  var CFG = window.HERMES_CFG || {};
+  var bridge = window.HermesBridge || null;
+
+  // 通用客户端：默认不带任何服务器地址，首次启动会弹出设置面板让你填写。
+  // 想预置默认值，改 assets/config.json（构建时打包进去，见 config.example.json）。
+  var DEFAULT_BACKENDS = [
+    { id: 'default', name: '我的服务器', base: '',
+      key: CFG.apiKey || '', model: (CFG.model || 'mobile'), panel: CFG.panelUrl || '' }
+  ];
+  var BACKENDS = (CFG.backends && CFG.backends.length) ? CFG.backends : DEFAULT_BACKENDS;
+
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('hm_' + k); return v === null ? d : v; } catch (e) { return d; } },
+    // setRaw 返回是否真的写进去了：localStorage 撞配额是抛异常而不是静默截断，
+    // 旧实现把异常吞掉，表现就是"重开 App 历史/思考过程凭空消失"。
+    setRaw: function (k, v) { try { localStorage.setItem('hm_' + k, v); return true; } catch (e) { return false; } },
+    set: function (k, v) { this.setRaw(k, v); },
+    del: function (k) { try { localStorage.removeItem('hm_' + k); } catch (e) {} }
+  };
+
+  function beDef(id) {
+    for (var i = 0; i < BACKENDS.length; i++) if (BACKENDS[i].id === id) return BACKENDS[i];
+    return BACKENDS[0];
+  }
+  var curId = store.get('be', BACKENDS[0].id);
+  if (beDef(curId).id !== curId) curId = BACKENDS[0].id;
+
+  function slot(k) { return 'b_' + curId + '_' + k; }
+  function slotOf(beId, k) { return 'b_' + beId + '_' + k; }
+  function beGet(id, k, dflt) { return store.get('b_' + id + '_' + k, dflt); }
+  function trimSlash(x) { return String(x || '').replace(/\/+$/, ''); }
+
+  var base, key, model, sid, panelUrl, history = [];
+
+  function newSid(id) {
+    var s = '';
+    for (var i = 0; i < 12; i++) s += '0123456789abcdef'[Math.floor(Math.random() * 16)];
+    return 'phone-' + id + '-' + s;
+  }
+  function loadSlot() {
+    var d = beDef(curId);
+    base = trimSlash(beGet(curId, 'base', d.base));
+    key = beGet(curId, 'key', d.key || '');
+    model = beGet(curId, 'model', d.model || 'mobile');
+    panelUrl = trimSlash(beGet(curId, 'panel', d.panel || ''));
+    sid = beGet(curId, 'sid', '');
+    if (!sid) { sid = newSid(curId); store.set(slot('sid'), sid); }
+    try { history = JSON.parse(store.get(slot('hist'), '[]')) || []; } catch (e) { history = []; }
+  }
+  loadSlot();
+
+  var log = document.getElementById('log');
+  var input = document.getElementById('input');
+  var sendBtn = document.getElementById('send');
+  var stopBtn = document.getElementById('stop');
+  var dot = document.getElementById('dot');
+  var whoName = document.getElementById('whoName');
+  var whoSub = document.getElementById('whoSub');
+  var curReq = null;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  // 轻量 markdown：```围栏、`行内`、**粗体**
+  function md(s) {
+    var parts = esc(s).split(/```/);
+    var out = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 1) {
+        out += '<pre>' + parts[i].replace(/^\n/, '') + '</pre>';
+      } else {
+        out += parts[i]
+          .replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      }
+    }
+    return out;
+  }
+  function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 90; }
+  function toBottom() { log.scrollTop = log.scrollHeight; }
+  function add(cls, text, raw) {
+    var stick = atBottom();
+    var n = el('div', 'msg ' + cls);
+    if (raw) n.innerHTML = md(text); else n.textContent = text;
+    if (cls === 'ai' && typeof text === 'string') n.setAttribute('data-txt', text);
+    log.appendChild(n);
+    if (stick) toBottom();
+    return n;
+  }
+  // 画之前先看 DOM 里是不是已经有这条（含"半截/更全"两种）：重绘路径多，
+  // 谁先画到就认谁的，后来者只做补全，绝不新增第二个气泡。
+  function domFindAi(txt) {
+    if (!txt || txt.length < 16) return null;
+    var bs = log.querySelectorAll('.msg.ai');
+    for (var i = bs.length - 1; i >= 0; i--) {
+      var t = bs[i].getAttribute('data-txt');
+      if (t == null) continue;
+      if (t === txt) return { el: bs[i], kind: 'same' };
+      if (t.length > txt.length && t.indexOf(txt) === 0) return { el: bs[i], kind: 'domLonger' };
+      if (txt.length > t.length && t.length >= 16 && txt.indexOf(t) === 0) return { el: bs[i], kind: 'txtLonger' };
+    }
+    return null;
+  }
+  function addAiOnce(txt, raw) {
+    var d = domFindAi(txt);
+    if (d) {
+      if (d.kind === 'txtLonger') {
+        d.el.innerHTML = md(txt);
+        d.el.setAttribute('data-txt', txt);
+        if (atBottom()) toBottom();
+      }
+      return d.el;
+    }
+    return add('ai', txt, raw);
+  }
+  function addMeta(t) {
+    var stick = atBottom();
+    var n = el('div', 'meta', t);
+    log.appendChild(n);
+    if (stick) toBottom();
+    return n;
+  }
+
+  // ---------------- 思考过程 ----------------
+  // 推理模型会先流 reasoning_content 再流正文。规则：
+  //   · 生成中展开显示，正文第一个分片到达时收起一次，之后不再自动收起
+  //     （旧版每个分片都调 done()，用户点开回看会被下一个分片立刻抢回去，等于点不开）
+  //   · 折叠态留 2 行真实内容预览 + 字数，一眼能看出里面有没有东西
+  //   · 文本累积在 JS 变量里，DOM 只在 rAF 里写一次；旧版每个分片都读整个 textContent
+  //     再正则可视化，长思考时是 O(n²)，手机上表现为越流越卡
+  function makeThink() {
+    var box = el('div', 'think live open');
+    var head = el('div', 'th');
+    var car = el('span', 'car', '\u203a');
+    var lbl = el('span', 'lbl', '\u601d\u8003\u4e2d\u2026');
+    var cnt = el('span', 'n', '');
+    head.appendChild(car);
+    head.appendChild(lbl);
+    head.appendChild(cnt);
+    var body = el('div', 'tb', '');
+    var prev = el('div', 'prev', '');
+    box.appendChild(head);
+    box.appendChild(prev);
+    box.appendChild(body);
+
+    var raw = '';
+    var closed = false;
+    var dirty = false;
+
+    // 折叠/展开都叫「思考过程」，不再把原文塞进头部（手机上会折行、字数徽标被挤成竖排）
+    function syncHead() {
+      lbl.textContent = closed ? '\u601d\u8003\u8fc7\u7a0b' : '\u601d\u8003\u4e2d\u2026';
+    }
+    head.onclick = function () {
+      box.classList.toggle('open');
+      syncHead();
+      if (atBottom()) toBottom();
+    };
+    function paint() {
+      dirty = false;
+      body.textContent = raw;
+      prev.textContent = raw;
+      cnt.textContent = raw.length + ' \u5b57';
+      if (atBottom()) toBottom();
+    }
+    function schedule() {
+      if (dirty) return;
+      dirty = true;
+      (window.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(paint);
+    }
+    return {
+      box: box,
+      text: function () { return raw; },
+      append: function (t) { raw += t; schedule(); },
+      done: function () {
+        paint();
+        if (closed) return;
+        closed = true;
+        box.classList.remove('live');
+        box.classList.remove('open');
+        syncHead();
+        if (atBottom()) toBottom();
+      },
+      empty: function () { return raw.length === 0; }
+    };
+  }
+
+  // ---------------- 审批卡片 ----------------
+  // 危险命令会被网关拦下并通过 SSE 推 approval.request。手机上必须给出 allow/deny，
+  // 否则请求会一直挂到 approvals.timeout 才失败关闭。
+  var APPR_LABEL = {
+    once: '允许一次', session: '本会话都允许', always: '总是允许', deny: '拒绝'
+  };
+  function addApproval(id, payload) {
+    var ev;
+    try { ev = JSON.parse(payload); } catch (e) { return; }
+    if (!ev || !ev.run_id || !ev.request_id) return;
+
+    var stick = atBottom();
+    var card = el('div', 'appr');
+    var hd = el('div', 'hd', '⚠ 需要你确认');
+    var cmd = el('div', 'cmd', ev.command || '(无命令)');
+    card.appendChild(hd);
+    card.appendChild(cmd);
+    if (ev.description) card.appendChild(el('div', 'why', '原因：' + ev.description));
+
+    var row = el('div', 'row');
+    card.appendChild(row);
+    var btns = [];
+    var choices = ev.choices && ev.choices.length ? ev.choices : ['once', 'deny'];
+
+    function settle(choice, note) {
+      btns.forEach(function (b) { b.disabled = true; });
+      row.style.display = 'none';
+      card.appendChild(el('div', 'done', note));
+      if (stick || atBottom()) toBottom();
+    }
+
+    choices.forEach(function (c) {
+      var label = APPR_LABEL[c] || c;
+      var b = el('button', (c === 'deny' ? 'deny' : 'allow'), label);
+      b.onclick = function () {
+        btns.forEach(function (x) { x.disabled = true; });
+        httpApprove(base + '/p/' + model + '/v1/runs/' + encodeURIComponent(ev.run_id) + '/approval',
+          key,
+          { request_id: ev.request_id, execution_generation: ev.execution_generation, choice: c },
+          {
+            onError: function (msg) {
+              btns.forEach(function (x) { x.disabled = false; });
+              hd.textContent = '⚠ 回送失败：' + msg;
+            },
+            onDone: function () {
+              settle(c, c === 'deny' ? '已拒绝' : ('已选择：' + label));
+            }
+          });
+      };
+      btns.push(b);
+      row.appendChild(b);
+    });
+
+    log.appendChild(card);
+    if (stick) toBottom();
+  }
+
+  // 写历史时分级降级：先把思考过程一起存（回看才有内容），撞配额再砍思考长度，
+  // 再不行丢思考、最后只留最近若干条。旧版一次 set 失败就静默，表现为历史随机丢失。
+  // 历史按后端分槽存：切后端时不能让在途回复写进另一个后端的会话里
+  function persistHist(beId, src) {
+    var all = src.slice(-40).map(function (m) {
+      var o = { role: m.role, content: m.content };
+      if (m.reasoning) o.reasoning = m.reasoning;
+      return o;
+    });
+    var key = slotOf(beId, 'hist');
+    if (store.setRaw(key, JSON.stringify(all))) return;
+    var cut = all.map(function (m) {
+      if (m.reasoning && m.reasoning.length > 4000) {
+        return { role: m.role, content: m.content, reasoning: m.reasoning.slice(0, 4000) };
+      }
+      return m;
+    });
+    if (store.setRaw(key, JSON.stringify(cut))) return;
+    var lean = cut.slice(-20).map(function (m) {
+      return { role: m.role, content: String(m.content).slice(0, 6000) };
+    });
+    store.setRaw(key, JSON.stringify(lean));
+  }
+  function persist() { persistHist(curId, history); }
+  function loadHist(beId) {
+    try { return JSON.parse(store.get(slotOf(beId, 'hist'), '[]')) || []; } catch (e) { return []; }
+  }
+  // 回复属于发起它的那个后端：当前后端就写内存数组，否则直接写对方的历史槽
+  function saveAssistant(beId, rec) {
+    // 落盘也要幂等：同一条回复可能先后被「接回在途」「接回收尾」「正常 finish」各写一次
+    if (!beId || beId === curId) {
+      var mx = histMatchAi(rec.content);
+      if (mx) {
+        if (mx.kind === 'txtLonger') { history[mx.i] = rec; persist(); return; }
+        var ex = history[mx.i];
+        if (rec.reasoning && !ex.reasoning) { ex.reasoning = rec.reasoning; persist(); }
+        return;
+      }
+      history.push(rec); persist(); return;
+    }
+    var arr = loadHist(beId);
+    for (var i = 0; i < arr.length; i++) {
+      if (sameAi(arr[i], rec.content)) {
+        if (rec.reasoning && !arr[i].reasoning) { arr[i].reasoning = rec.reasoning; persistHist(beId, arr); }
+        return;
+      }
+    }
+    arr.push(rec);
+    persistHist(beId, arr);
+  }
+
+  function paintWho() {
+    whoName.textContent = beDef(curId).name;
+    whoSub.textContent = base ? base.replace(/^https?:\/\//, '') + ' · ' + model : '未配置';
+  }
+  // 同一条回复会在多条恢复路径之间流转：localStorage 重绘、原生层快照接回、半截兜底。
+  // 任一路径重复画一次，长对话切后台再回来就会看到「两个思考过程 + 两遍正文」。
+  // 统一用「历史里是否已有同一段正文」作为幂等键。
+  function sameAi(rec, txt) {
+    return !!rec && rec.role === 'assistant' && typeof rec.content === 'string' && rec.content === txt;
+  }
+  // 在途快照（ChatHub 里 acc 是累积到某一刻的前缀）与历史里的同一条回复往往不是逐字相等，
+  // 只是互为前缀 —— 只比全等会漏判，于是同一条被画两遍。
+  // kind: same 完全相同 / histLonger 历史更全（在途是半截快照）/ txtLonger 在途更全（历史是半截）
+  function histMatchAi(txt) {
+    if (!txt || txt.length < 16) return null;
+    for (var i = history.length - 1; i >= 0; i--) {
+      var c = history[i];
+      if (!c || c.role !== 'assistant' || typeof c.content !== 'string') continue;
+      var h = c.content;
+      if (h === txt) return { i: i, kind: 'same' };
+      if (h.length > txt.length && h.indexOf(txt) === 0) return { i: i, kind: 'histLonger' };
+      if (txt.length > h.length && h.length >= 16 && txt.indexOf(h) === 0) return { i: i, kind: 'txtLonger' };
+    }
+    return null;
+  }
+  function histHasAi(txt) { return !!histMatchAi(txt); }
+  function histAiRec(txt) { var m = histMatchAi(txt); return m ? history[m.i] : null; }
+
+  function render() {
+    log.innerHTML = '';
+    if (!history.length) { addMeta('已连接 · ' + beDef(curId).name + ' · 会话 ' + sid); return; }
+    // 旧版重复落盘留下的相邻重复项：合并掉，否则每次重绘都是两遍
+    var dedup = [];
+    for (var di = 0; di < history.length; di++) {
+      var dm = history[di], dp = dedup.length ? dedup[dedup.length - 1] : null;
+      // 半截垃圾：正文极短、且是另一条更长回复的前缀（比如只剩 1 个「我」字）。
+      // 它们是 resumePartial 在正文还没吐出来时落盘留下的，重绘时就是个孤零零的气泡。
+      if (dm.role === 'assistant' && typeof dm.content === 'string' && dm.content.length > 0 && dm.content.length < 40) {
+        var orphan = false;
+        for (var oj = 0; oj < history.length; oj++) {
+          var om = history[oj];
+          if (oj !== di && om.role === 'assistant' && typeof om.content === 'string' &&
+              om.content.length > dm.content.length * 2 && om.content.indexOf(dm.content) === 0) { orphan = true; break; }
+        }
+        if (orphan) continue;
+      }
+      if (dm.role === 'assistant' && dp && dp.role === 'assistant' &&
+          typeof dm.content === 'string' && typeof dp.content === 'string' &&
+          (dp.content === dm.content || dp.content.indexOf(dm.content) === 0 || dm.content.indexOf(dp.content) === 0)) {
+        if (dm.content.length > dp.content.length) dp.content = dm.content;   // 留更全的那份
+        if (!dp.reasoning && dm.reasoning) dp.reasoning = dm.reasoning;
+        continue;
+      }
+      dedup.push(dm);
+    }
+    if (dedup.length !== history.length) {
+      history.length = 0;
+      for (var dj = 0; dj < dedup.length; dj++) history.push(dedup[dj]);
+      persist();
+    }
+    history.forEach(function (m) {
+      if (m.role === 'user') { add('me', m.content); return; }
+      // 重绘时把历史里的思考过程也还原成折叠块，否则切后端/重开 App 就再也看不到
+      if (m.reasoning) {
+        var t = makeThink();
+        t.append(m.reasoning);
+        t.done();
+        log.appendChild(t.box);
+      }
+      add('ai', m.content, true);
+    });
+    toBottom();
+  }
+  function setBusy(on) {
+    // 必须给具体值：CSS 里 #stop 是 display:none，内联设成空串清掉内联后
+    // 仍然回落到 CSS 的 none —— 旧写法导致「停止」按钮实际上从来没显示过。
+    sendBtn.style.display = on ? 'none' : 'inline-block';
+    stopBtn.style.display = on ? 'inline-block' : 'none';
+    dot.className = on ? 'dot busy' : (base ? 'dot on' : 'dot');
+  }
+
+  // ---------- 桥式 HTTP：回调统一走 window.__hs ----------
+  var callbacks = {};
+  var seq = 0;
+  function nextId() { seq++; return 'r' + seq + '_' + Date.now(); }
+
+  window.__hs = {
+    d: function (id, text) {
+      var cb = callbacks[id];
+      if (cb && cb.onData) cb.onData(text);
+    },
+    e: function (id, msg) {
+      var cb = callbacks[id];
+      if (cb && cb.onError) cb.onError(msg);
+    },
+    k: function (id) {
+      var cb = callbacks[id];
+      if (!cb) return;
+      delete callbacks[id];
+      if (cb.onDone) cb.onDone();
+    },
+    p: function (id, ok) {
+      var cb = callbacks[id];
+      if (!cb) return;
+      delete callbacks[id];
+      if (cb.onProbe) cb.onProbe(ok);
+    },
+    a: function (id, payload) {
+      var cb = callbacks[id];
+      if (cb && cb.onApproval) cb.onApproval(payload);
+    },
+    r: function (id, text) {
+      var cb = callbacks[id];
+      if (cb && cb.onReasoning) cb.onReasoning(text);
+    },
+    n: function (id, text) {
+      var cb = callbacks[id];
+      if (cb && cb.onNotice) cb.onNotice(text);
+    }
+  };
+
+  function httpApprove(url, apiKey, body, cbs) {
+    if (!bridge || !bridge.approve) return;
+    var id = nextId();
+    callbacks[id] = cbs || {};
+    bridge.approve(id, url, apiKey || '', JSON.stringify(body));
+  }
+
+  function httpPost(url, apiKey, sessionId, body, cbs, reqId) {
+    if (!bridge) { cbs.onError('当前环境没有原生桥（请用 App 打开）'); return null; }
+    var id = reqId || nextId();     // 请求 id 由调用方给（带后端前缀），恢复时才能认回各自后端
+    callbacks[id] = cbs;
+    bridge.post(id, url, apiKey || '', sessionId || '', JSON.stringify(body));
+    return id;
+  }
+  function httpProbe(url, apiKey, cb) {
+    if (!bridge) { cb(false); return; }
+    var id = nextId();
+    callbacks[id] = { onProbe: cb };
+    bridge.probe(id, url, apiKey || '');
+  }
+
+  // ---------------- 发送 / 停止 ----------------
+  // 一次请求一个 run 对象，UI 的生死只看 run.dead：
+  //   · 点停止 -> run.dead 立刻置真、UI 马上复位，再异步让原生层断连接
+  //     （旧版只发 abort，一旦 disconnect 没能打断阻塞中的 readLine，界面会一直"生成中"到 300s 超时）
+  //   · run.dead 之后所有迟到回调直接丢弃，不会再往旧气泡里追加、也不会重复写历史
+  // 在途请求按后端各留一份：切后端不再 abort 旧请求，让它跑完并记到它自己的历史里。
+  // 旧版只有一个 currentRun，切后端就得 stopNow()，于是「切走再切回，最新一条回复没了」。
+  var runs = {};
+  function curRun() { return runs[curId] || null; }
+  function isShown(run) { return !run || run.be === curId; }
+
+  function dropPending(run) {
+    if (run.timer) { clearInterval(run.timer); run.timer = null; }
+    if (run.pending && run.pending.parentNode) run.pending.parentNode.removeChild(run.pending);
+    run.pending = null;
+  }
+  function cancelPaint(run) {
+    if (run.raf) {
+      (window.cancelAnimationFrame || window.clearTimeout)(run.raf);
+      run.raf = 0;
+    }
+  }
+
+  function stopNow() {
+    var run = curRun();
+    if (!run) return;
+    runs[curId] = null;
+    curReq = null;
+    run.dead = true;
+    cancelPaint(run);
+    dropPending(run);
+    if (run.id) {
+      delete callbacks[run.id];
+      if (bridge && bridge.abort) { try { bridge.abort(run.id); } catch (e) {} }
+    }
+    var shown = isShown(run);
+    if (run.think) {
+      if (run.think.empty()) {
+        if (run.think.box.parentNode) run.think.box.parentNode.removeChild(run.think.box);
+      } else {
+        // 只有思考、还没正文时停止：思考块留着（旧版直接删掉，用户看到的是「什么都没了」）
+        run.think.done();
+        if (!shown) run.think.box.parentNode && run.think.box.parentNode.removeChild(run.think.box);
+      }
+      run.think = null;
+    }
+    if (run.bubble) run.bubble.classList.remove('streaming');
+    if (run.acc) {
+      if (!run.bubble && shown) run.bubble = add('ai', run.acc, true);
+      if (run.bubble) {
+        run.bubble.className = 'msg ai';
+        run.bubble.innerHTML = md(run.acc);
+      }
+      var rec = { role: 'assistant', content: run.acc };
+      if (run.reasoning) rec.reasoning = run.reasoning;
+      saveAssistant(run.be, rec);
+      if (shown) addMeta('已停止 · 保留已收到的 ' + run.acc.length + ' 字');
+    } else {
+      if (run.bubble && run.bubble.parentNode) run.bubble.parentNode.removeChild(run.bubble);
+      if (shown) addMeta('已停止');
+    }
+    if (run.id && bridge && bridge.release) { try { bridge.release(run.id); } catch (e) {} }
+    if (shown) setBusy(false);
+  }
+
+  // ---------------------------------------------------------------
+  // 一次请求的渲染与收尾。新发起（send）和「页面被重建后接回在途请求」
+  // （attachRunning）共用这一套，两条路径的语义不会漂移。
+  // ---------------------------------------------------------------
+  // ---------------------------------------------------------------
+  // 页面被系统回收重建后，把原生层（ChatHub）还在跑的请求接回来。
+  // 旧版没有这一段：Activity 一重建，页面只能从 localStorage 的 history 重绘，
+  // 而在途回复要 finish 时才写进 history —— 于是「切后台再回来，回复的显示没了」。
+  // ---------------------------------------------------------------
+  var resumedIds = {};
+
+  function attachRunning(j) {
+    // 页面没被回收时（只走了 onPause/onResume），这条请求本来就在画，
+    // 再新建一个 run 就是旁边多一份气泡 —— 只把回调补上。
+    var alive = runs[curId];
+    if (alive && alive.id === j.id && !alive.dead) {
+      if (!callbacks[j.id]) callbacks[j.id] = bootRun(alive, Date.now());
+      return;
+    }
+    // 原生层缓冲里还留着这条，但它其实已经落过盘（上一次重建时收的尾）：
+    // 再画一遍就是重复，直接释放缓冲。
+    var cov = histMatchAi(j.acc);
+    if (cov && cov.kind !== 'txtLonger') {
+      // 历史里已经有这条（更全或相同），原生层的这份快照是旧的：直接丢弃，别再画一份
+      if (bridge.release) { try { bridge.release(j.id); } catch (e) {} }
+      return;
+    }
+    if (cov && cov.kind === 'txtLonger') {
+      // 历史里那份是上次中断时落的半截，接回来的这份更全：让历史让位，避免重绘时又冒出来
+      history.splice(cov.i, 1);
+      persist();
+    }
+    var run = newRun(j.id);
+    run.acc = j.acc || '';
+    run.reasoning = j.reasoning || '';
+    runs[run.be] = run;
+    setBusy(true);
+    if (run.reasoning) {
+      run.think = makeThink();
+      run.think.append(run.reasoning);
+      run.think.done();
+      run.thinkClosed = true;
+      log.appendChild(run.think.box);
+    }
+    if (run.acc) {
+      run.bubble = addAiOnce(run.acc, true);
+      run.bubble.className = 'msg ai streaming';
+    }
+    addMeta('已接回在途回复（已收到 ' + run.acc.length + ' 字，继续接收中）');
+    callbacks[j.id] = bootRun(run, Date.now());
+    toBottom();
+  }
+
+  // 返回 true 表示至少接回了一条还在跑的请求
+  function resumeJobs() {
+    if (!bridge || !bridge.jobs) return false;
+    var list = [];
+    try { list = JSON.parse(bridge.jobs() || '[]') || []; } catch (e) { return false; }
+    var hadRunning = false;
+    var mine = curId + ':';           // job id 带后端前缀，别的后端的作业留到切过去再接
+    list.forEach(function (j) {
+      if (!j || !j.id) return;
+      if (String(j.id).indexOf(mine) !== 0) return;
+      // 已接回过的作业仍然在跑：必须在 hadRunning 里体现，否则 resumeAll 会误判
+      // 「原生层没有在途」转去走半截兜底，每切一次后台就多画一份。
+      if (resumedIds[j.id]) { if (!j.done) hadRunning = true; return; }
+      resumedIds[j.id] = 1;
+      if (!j.done) { attachRunning(j); hadRunning = true; return; }
+      // 已经跑完但页面没取走（切回来时刚好结束）
+      // 幂等：这条内容已经在 localStorage 历史里（页面 init 的 render 已经画过一遍），
+      // 就只释放原生缓冲，不再画第二遍 —— 否则退出再进会看到同一条回复出现两次。
+      var cov2 = histMatchAi(j.acc);
+      var dup = !!cov2 && cov2.kind !== 'txtLonger';
+      if (cov2 && cov2.kind === 'txtLonger') { history.splice(cov2.i, 1); persist(); }
+      if (dup) {
+        if (bridge.release) { try { bridge.release(j.id); } catch (e) {} }
+        return;
+      }
+      if (j.reasoning) {
+        var t = makeThink();
+        t.append(j.reasoning);
+        t.done();
+        log.appendChild(t.box);
+      }
+      if (j.acc) {
+        addAiOnce(j.acc, true);
+        var rec = { role: 'assistant', content: j.acc };
+        if (j.reasoning) rec.reasoning = j.reasoning;
+        // 幂等落盘：旧版只在「历史末条是提问」时才写，其余情况只显示不落盘，切走就没了
+        var last = history.length ? history[history.length - 1] : null;
+        if (!last || last.role !== 'assistant' || last.content !== j.acc) saveAssistant(curId, rec);
+        if (j.failed && j.err) addMeta('连接中断 · ' + j.err + ' · 已保留 ' + j.acc.length + ' 字');
+      } else if (j.failed && j.err) {
+        add('ai err', j.err);
+      }
+      if (bridge.release) { try { bridge.release(j.id); } catch (e) {} }
+    });
+    return hadRunning;
+  }
+
+  // 进程被系统杀掉（原生层缓冲也没了）的兜底：把最后存下的半截回复补出来
+  function resumePartial() {
+    var raw = '';
+    try { raw = store.get('part', '') } catch (e) { raw = '' }
+    if (!raw) return;
+    var pt = null;
+    try { pt = JSON.parse(raw); } catch (e) { try { store.del('part'); } catch (e2) {} return; }
+    if (!pt || !pt.acc || String(pt.acc).length < 8) { try { store.del('part'); } catch (e) {} return; }
+    if (pt.be && pt.be !== curId) return;   // 别的后端的半截，等切过去再补
+    try { store.del('part'); } catch (e) {}
+    var last = history.length ? history[history.length - 1] : null;
+    if (!last || last.role !== 'user') return;   // 没有对应的提问就不乱插
+    if (pt.reasoning) {
+      var t = makeThink();
+      t.append(pt.reasoning);
+      t.done();
+      log.appendChild(t.box);
+    }
+    var b = addAiOnce(pt.acc, true);
+    b.className = 'msg ai';
+    addMeta('上次回复在 ' + pt.acc.length + ' 字处中断（App 被系统回收），已保留半截内容');
+    var pm = histMatchAi(pt.acc);
+    if (!pm) { history.push({ role: 'assistant', content: pt.acc }); persist(); }
+    else if (pm.kind === 'txtLonger') { history[pm.i] = { role: 'assistant', content: pt.acc }; persist(); }
+  }
+
+  var partialDone = false;
+  function resumeAll() {
+    if (resumeJobs()) return;   // 原生层还活着：直接接上，后续帧继续追显
+    if (partialDone) return;    // 补过半截就不再补：part 每 3 秒会被流式那边写回来，
+                                // 否则每切一次后台/回前台就多画一份思考块 + 正文
+    partialDone = true;
+    resumePartial();            // 原生层没了：至少把半截内容补出来，别显示成"什么都没回"
+  }
+  window.__hsResume = resumeAll;
+
+  function newRun(id) {
+    return {
+      id: id, be: curId, dead: false, acc: '', reasoning: '',
+      bubble: null, think: null, thinkClosed: false,
+      pending: null, timer: null, raf: 0
+    };
+  }
+
+  // 在途内容随手落一份到 localStorage：万一进程被系统杀掉（连原生层缓冲也没了），
+  // 下次打开还能看到「上次回复到 N 字」，而不是整条凭空消失。
+  var partTimer = 0, partAt = 0;
+  function writePart(run) {
+    try {
+      store.setRaw('part', JSON.stringify({ id: run.id, be: run.be, acc: run.acc, reasoning: run.reasoning }));
+    } catch (e) {}
+  }
+  // 静止 800ms 后写最终版，流式不断时每 3 秒兜底写一次 ——
+  // 既不在每个分片上做 JSON 序列化，也不会让落盘落后太多。
+  function savePartial(run) {
+    if (partTimer) { clearTimeout(partTimer); partTimer = 0; }
+    if (Date.now() - partAt > 3000) { writePart(run); partAt = Date.now(); return; }
+    partTimer = setTimeout(function () { partTimer = 0; writePart(run); partAt = Date.now(); }, 800);
+  }
+
+  function bootRun(run, t0) {
+    // 正文渲染用 rAF 合并：每个 SSE 分片都做一次全量 innerHTML + markdown 重解析，
+    // 长回复是 O(n²)，手机上越写越卡、还会打断正在选中的文字。
+    function paintBody() {
+      run.raf = 0;
+      if (run.dead || !run.bubble) return;
+      var stick = atBottom();
+      run.bubble.innerHTML = md(run.acc);
+      if (stick) toBottom();
+      savePartial(run);
+    }
+    function scheduleBody() {
+      if (run.raf) return;
+      run.raf = (window.requestAnimationFrame || function (f) { return setTimeout(f, 40); })(paintBody);
+    }
+
+    function finish(errMsg) {
+      if (run.dead) return;
+      run.dead = true;
+      if (runs[run.be] === run) runs[run.be] = null;
+      if (run.be === curId) curReq = null;
+      cancelPaint(run);
+      dropPending(run);
+      if (run.id) delete callbacks[run.id];
+      var shown = isShown(run);          // 用户可能已经切到别的后端，这个 run 的 DOM 不在当前视图里
+      if (run.bubble) run.bubble.classList.remove('streaming');
+      if (run.think && !run.think.empty()) run.think.done();
+      if (shown) setBusy(false);
+
+      // 连接中断且一个字正文都没收到：只有连思考都没有时才弹红色错误，
+      // 有思考就保住思考块 + 提示中断原因（旧版这里直接 return，把已收到的全丢光）
+      if (errMsg && !run.acc) {
+        var hasThink = run.think && !run.think.empty();
+        if (!hasThink) {
+          if (shown) {
+            if (!run.bubble) run.bubble = add('ai err', errMsg);
+            else { run.bubble.className = 'msg ai err'; run.bubble.textContent = errMsg; }
+          }
+        } else if (shown) {
+          addMeta('连接中断 · ' + errMsg + ' · 已保留思考');
+        }
+        // 这条作业原生层也已经结束了：不释放的话，每次页面重建都会被 resumeJobs 再画一次
+        if (run.id && bridge && bridge.release) { try { bridge.release(run.id); } catch (e) {} }
+        return;
+      }
+
+      if (run.acc) {
+        if (!run.bubble) run.bubble = shown ? add('ai', run.acc, true) : el('div', 'msg ai', '');
+        run.bubble.className = 'msg ai';
+        run.bubble.innerHTML = md(run.acc);
+        var rec = { role: 'assistant', content: run.acc };
+        if (run.reasoning) rec.reasoning = run.reasoning;
+        saveAssistant(run.be, rec);       // 写到发起它的那个后端，不是当前视图的后端
+        if (partTimer) { clearTimeout(partTimer); partTimer = 0; }
+        try { store.del('part'); } catch (e) {}
+        if (bridge && bridge.release) { try { bridge.release(run.id); } catch (e) {} }
+        if (shown) {
+          if (errMsg) addMeta('连接中断 · ' + errMsg + ' · 已保留 ' + run.acc.length + ' 字');
+          else addMeta(Math.round((Date.now() - t0) / 1000) + 's · ' + beDef(run.be).name);
+        }
+      } else if (run.bubble && shown) {
+        run.bubble.className = 'msg ai';
+        run.bubble.textContent = '(空回复)';
+      }
+      if (run.think && run.think.empty() && run.think.box.parentNode) {
+        run.think.box.parentNode.removeChild(run.think.box);
+      }
+    }
+
+    return {
+
+      onReasoning: function (text) {
+        if (run.dead || !text) return;
+        run.reasoning += text;
+        if (!run.think) {
+          run.think = makeThink();
+          dropPending(run);
+          // 服务端可能先吐正文再吐推理（工具循环、多段生成时很常见）。若正文气泡已经在了，
+          // 直接 append 会把思考块排到气泡后面 —— 看起来就成了"思考夹在正文里"。
+          if (run.bubble && run.bubble.parentNode === log) {
+            log.insertBefore(run.think.box, run.bubble);
+            // 正文都已经流出来了，这块推理就不再展开抢视线，直接以折叠态插在正文上方
+            run.think.done();
+          } else if (isShown(run)) {
+            log.appendChild(run.think.box);
+          }
+        }
+        run.think.append(text);
+      },
+      onData: function (chunk) {
+        if (run.dead || !chunk) return;
+        dropPending(run);
+        // 思考区只在正文第一个分片到达时收起一次；之后用户点开回看不会被抢回去
+        if (!run.thinkClosed) {
+          run.thinkClosed = true;
+          if (run.think) run.think.done();
+        }
+        if (!run.bubble) run.bubble = isShown(run) ? add('ai streaming', '') : el('div', 'msg ai streaming', '');
+        run.acc += chunk;
+        scheduleBody();
+      },
+      onNotice: function (text) {
+        if (run.dead || !text) return;
+        addMeta(text);
+      },
+      onApproval: function (payload) {
+        if (run.dead) return;
+        dropPending(run);
+        addApproval(run.id, payload);
+      },
+      onError: function (msg) {
+        if (run.dead) return;   // 手动停止后原生层收尾的错误一律忽略，别再弹红框
+        var m = String(msg || '');
+        if (m.indexOf('HTTP 403') === 0) {
+          m += '\n（403：key 不属于该 profile，或服务端 CORS 未放行）';
+        } else if (m.indexOf('HTTP 401') === 0) {
+          m += '\n（401：key 错或已失效）';
+        } else if (m.indexOf('HTTP 404') === 0) {
+          m += '\n（404：该机器上没有名为 "' + model + '" 的 profile）';
+        } else if (m.indexOf('HTTP 500') === 0) {
+          m += '\n（500：会话可能正被其他进程占用，或服务端异常）';
+        }
+        finish(m);
+      },
+      onDone: function () { finish(null); }
+    };
+  }
+
+  function send() {
+    var text = input.value.trim();
+    if (!text) return;
+    if (!base || !key) { openSheet(); return; }
+    if (curRun()) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    add('me', text);
+    history.push({ role: 'user', content: text });
+    persist();
+    setBusy(true);
+
+    var t0 = Date.now();
+    var run = newRun(null);
+    run.id = curId + ':' + nextId();   // 后端前缀：切回来后 resumeJobs 才知道这条属于谁
+    run.pending = addMeta('连接中…');
+    run.timer = setInterval(function () {
+      if (run.dead || !run.pending) return;
+      run.pending.textContent = '思考中… ' + Math.round((Date.now() - t0) / 1000) + 's';
+    }, 1000);
+
+    var handlers = bootRun(run, t0);
+
+    var url = base + '/p/' + model + '/v1/chat/completions';
+    runs[curId] = run;
+    httpPost(url, key, sid, {
+      model: model,
+      messages: history.slice(-14).map(function (m) {
+        return { role: m.role, content: m.content };
+      }),
+      max_tokens: 3000,
+      stream: true
+    }, handlers, run.id);
+    curReq = run.id;
+  }
+
+  // ---------------- 后端切换 ----------------
+  var beSheet = document.getElementById('beSheet');
+  var beList = document.getElementById('beList');
+  var probeState = {};
+
+  function paintList() {
+    beList.innerHTML = '';
+    BACKENDS.forEach(function (b) {
+      var row = el('div', 'be' + (b.id === curId ? ' sel' : ''));
+      var info = el('div', 'info');
+      info.appendChild(el('div', 'nm', b.name));
+      info.appendChild(el('div', 'sub',
+        trimSlash(beGet(b.id, 'base', b.base)).replace(/^https?:\/\//, '') || '未配置'));
+      row.appendChild(info);
+      var s = probeState[b.id];
+      var st = el('div', 'st ' + (s || 'wait'));
+      st.textContent = s === 'ok' ? '在线' : (s === 'bad' ? '不可达' : '检测中');
+      row.appendChild(st);
+      row.appendChild(el('div', 'check', b.id === curId ? '✓' : ''));
+      row.onclick = function () { switchTo(b.id); };
+      beList.appendChild(row);
+    });
+  }
+  function probeAll() {
+    probeState = {};
+    BACKENDS.forEach(function (b) { probeState[b.id] = 'wait'; });
+    paintList();
+    BACKENDS.forEach(function (b) {
+      var bse = trimSlash(beGet(b.id, 'base', b.base));
+      var bk = beGet(b.id, 'key', b.key || '');
+      var bm = beGet(b.id, 'model', b.model || 'mobile');
+      if (!bse) { probeState[b.id] = 'bad'; paintList(); return; }
+      httpProbe(bse + '/p/' + bm + '/v1/models', bk, function (ok) {
+        probeState[b.id] = ok ? 'ok' : 'bad';
+        paintList();
+      });
+    });
+  }
+  // 切回某个后端时，把它还在跑的回复接回当前视图（节点一直在内存里，没被销毁）
+  function attachLiveRun() {
+    var run = runs[curId];
+    if (!run || run.dead) return false;
+    if (run.think && run.think.box) log.appendChild(run.think.box);
+    if (run.bubble) log.appendChild(run.bubble);
+    if (run.pending) log.appendChild(run.pending);
+    setBusy(true);
+    toBottom();
+    return true;
+  }
+
+  function switchTo(id) {
+    beSheet.classList.remove('open');
+    if (id === curId) return;
+    // 旧版这里 stopNow() 把在途请求掐掉：思考中途切换 = 这条回复彻底消失。
+    // 现在不 abort，让它跑完并落到旧后端自己的历史槽（saveAssistant 按 run.be 写）。
+    store.set('be', id);
+    curId = id;
+    loadSlot();
+    paintWho();
+    render();
+    dot.className = 'dot';
+    checkConn();
+    if (!attachLiveRun()) resumeAll();   // 目标后端有在途就接上，否则看原生层有没有刚落盘的作业
+  }
+  document.getElementById('who').onclick = function () {
+    paintList();
+    beSheet.classList.add('open');
+    probeAll();
+  };
+  document.getElementById('beRefresh').onclick = probeAll;
+  document.getElementById('beClose').onclick = function () { beSheet.classList.remove('open'); };
+  beSheet.onclick = function (e) { if (e.target === beSheet) beSheet.classList.remove('open'); };
+
+  // ---------------- 设置 ----------------
+  var sheet = document.getElementById('sheet');
+  function openSheet() {
+    document.getElementById('cfgBase').value = base;
+    document.getElementById('cfgKey').value = key;
+    document.getElementById('cfgModel').value = model;
+    document.getElementById('cfgPanel').value = panelUrl;
+    document.getElementById('cfgSid').value = sid;
+    document.getElementById('cfgInfo').textContent =
+      '当前后端：' + beDef(curId).name + '（内部 id: ' + curId + '）';
+    paintBg();
+    sheet.classList.add('open');
+  }
+  document.getElementById('cfgSave').onclick = function () {
+    base = trimSlash(document.getElementById('cfgBase').value.trim());
+    key = document.getElementById('cfgKey').value.trim();
+    model = document.getElementById('cfgModel').value.trim() || 'mobile';
+    panelUrl = trimSlash(document.getElementById('cfgPanel').value.trim());
+    var ns = document.getElementById('cfgSid').value.trim();
+    if (ns) sid = ns;
+    store.set(slot('sid'), sid);
+    store.set(slot('base'), base);
+    store.set(slot('key'), key);
+    store.set(slot('model'), model);
+    store.set(slot('panel'), panelUrl);
+    sheet.classList.remove('open');
+    paintWho();
+    log.innerHTML = '';
+    addMeta('已保存 → ' + beDef(curId).name + ' · ' + base + ' · 会话 ' + sid);
+    checkConn();
+  };
+  document.getElementById('cfgClear').onclick = function () {
+    if (curRun()) stopNow();
+    history = [];
+    store.del(slot('hist'));
+    sid = newSid(curId);
+    store.set(slot('sid'), sid);
+    log.innerHTML = '';
+    addMeta('对话已清空，新会话 ' + sid);
+    sheet.classList.remove('open');
+  };
+  // 后台保活状态：请求在途时 App 会挂一条前台服务（通知栏可见），
+  // 但系统仍可能因为省电策略冻结进程，所以这里显示/引导电池优化豁免。
+  function paintBg() {
+    var el = document.getElementById('bgState');
+    if (!el) return;
+    var st = 'unknown';
+    try { st = bridge && bridge.bgState ? bridge.bgState() : 'unknown'; } catch (e) { st = 'unknown'; }
+    if (st === 'ok') el.textContent = '后台运行：已豁免电池优化 ✓（切出 App 仍能收完回复）';
+    else if (st === 'limited') el.textContent = '后台运行：受限 —— 点上面按钮允许「忽略电池优化」，ColorOS 还要在 耗电管理 里允许后台行为/自启动';
+    else el.textContent = '后台运行：当前版本拿不到系统状态（旧版 APK）';
+  }
+  document.getElementById('cfgBg').onclick = function () {
+    if (bridge && bridge.openBatterySettings) bridge.openBatterySettings();
+    else addMeta('当前 APK 版本不支持，请升级到 0.3.0 以上');
+  };
+  document.getElementById('openCfg').onclick = openSheet;
+  document.getElementById('openPanel').onclick = function () {
+    if (!panelUrl) { addMeta('该后端未配置管理面板地址（在设置里填）'); return; }
+    if (bridge) bridge.openUrl(panelUrl + '/');
+    else window.location.href = panelUrl + '/';
+  };
+  sheet.onclick = function (e) { if (e.target === sheet) sheet.classList.remove('open'); };
+
+  sendBtn.onclick = send;
+  stopBtn.onclick = function () { stopNow(); };
+
+  // 回车发送。中文输入法组词期间的回车交给输入法，避免选词时误发。
+  var composing = false;
+  input.addEventListener('compositionstart', function () { composing = true; });
+  input.addEventListener('compositionend', function () { composing = false; });
+  input.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey) return;
+    if (composing || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    send();
+  });
+  input.addEventListener('input', function () {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 132) + 'px';
+  });
+
+  function checkConn() {
+    if (!base) { dot.className = 'dot'; return; }
+    httpProbe(base + '/p/' + model + '/v1/models', key, function (ok) {
+      dot.className = ok ? 'dot on' : 'dot';
+    });
+  }
+
+  paintWho();
+  render();
+  resumeAll();
+  if (!base || !key) openSheet();
+  checkConn();
+})();
+</script>
+</body>
+</html>

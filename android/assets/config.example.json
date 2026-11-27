@@ -1,0 +1,13 @@
+{
+  "model": "mobile",
+  "backends": [
+    {
+      "id": "default",
+      "name": "我家台式机",
+      "base": "http://100.x.y.z:8642",
+      "key": "留空则首次启动时填",
+      "model": "mobile",
+      "panel": ""
+    }
+  ]
+}

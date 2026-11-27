@@ -1,0 +1,11 @@
+# 统一换行符：脚本必须是 LF，否则 Linux 上 shebang 会失效
+* text=auto eol=lf
+*.sh  text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.gif binary
+*.apk binary
+*.keystore binary
+*.jar binary

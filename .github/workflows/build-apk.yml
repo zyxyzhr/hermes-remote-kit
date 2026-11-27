@@ -1,0 +1,55 @@
+name: build-apk
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+  pull_request:
+    paths:
+      - "android/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-34 build-tools;34.0.0 platform-tools"
+
+      - name: Show toolchain
+        run: |
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools"
+
+      - name: Build (unsigned)
+        working-directory: android
+        run: |
+          chmod +x build.sh
+          ./build.sh --debug
+          ls -l build/
+
+      - name: Show badging
+        run: |
+          APK=$(ls android/build/hermes-remote-debug-unsigned.apk)
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$APK" | head -5
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-remote-unsigned
+          path: android/build/hermes-remote-debug-unsigned.apk
+          if-no-files-found: error

@@ -1,0 +1,13 @@
+{
+  "model": "mobile",
+  "backends": [
+    {
+      "id": "default",
+      "name": "我的服务器",
+      "base": "",
+      "key": "",
+      "model": "mobile",
+      "panel": ""
+    }
+  ]
+}
