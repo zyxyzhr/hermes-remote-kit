@@ -29,7 +29,7 @@ ${c.bold('环境变量')}
   ANDROID_HOME   Android SDK 根目录（要有 build-tools 和 platforms）
   NO_COLOR       设成 1 关掉颜色
 
-${c.dim('文档：https://github.com/USER/hermes-remote-kit')}
+${c.dim('文档：https://github.com/zyxyzhr/hermes-remote-kit')}
 `;
 
 async function main() {

@@ -25,12 +25,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/USER/hermes-remote-kit.git"
+    "url": "git+https://github.com/zyxyzhr/hermes-remote-kit.git"
   },
   "bugs": {
-    "url": "https://github.com/USER/hermes-remote-kit/issues"
+    "url": "https://github.com/zyxyzhr/hermes-remote-kit/issues"
   },
-  "homepage": "https://github.com/USER/hermes-remote-kit#readme",
+  "homepage": "https://github.com/zyxyzhr/hermes-remote-kit#readme",
   "scripts": {
     "test": "node bin/hermes-remote.js doctor --help || true"
   }

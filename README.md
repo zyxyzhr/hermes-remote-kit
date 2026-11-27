@@ -39,7 +39,7 @@
 ## 快速开始
 
 ```bash
-git clone https://github.com/USER/hermes-remote-kit.git
+git clone https://github.com/zyxyzhr/hermes-remote-kit.git
 cd hermes-remote-kit
 ```
 

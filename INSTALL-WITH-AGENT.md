@@ -39,7 +39,7 @@ node -v && java -version 2>&1 | head -1 && python3 -V
 ### 1. 拿代码
 
 ```bash
-git clone https://github.com/USER/hermes-remote-kit.git
+git clone https://github.com/zyxyzhr/hermes-remote-kit.git
 cd hermes-remote-kit
 ```
 

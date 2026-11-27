@@ -12,7 +12,7 @@ npx hermes-remote-kit install   # adb 装到手机
 `build` 需要在仓库目录里跑（它要找 `android/` 工程）：
 
 ```bash
-git clone https://github.com/USER/hermes-remote-kit.git
+git clone https://github.com/zyxyzhr/hermes-remote-kit.git
 cd hermes-remote-kit
 npx hermes-remote-kit doctor
 ```
