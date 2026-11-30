@@ -75,7 +75,8 @@ red line only** — everything below it is downstream.
 
 ### 3. Enable the server side
 
-In the Hermes config (`~/.hermes/config.yaml` or `profiles/<name>/config.yaml`):
+Enable the `api_server` platform in the active Hermes profile config. Ask Hermes where that
+file is (`hermes config path`) — do not assume; profiles change it per profile.
 
 ```yaml
 platforms:
@@ -83,22 +84,29 @@ platforms:
     enabled: true
     host: 100.x.y.z      # the Tailscale address — never 0.0.0.0
     port: 8642
-    api_key: ${API_SERVER_KEY}
+    api_key: <the key the user generated>
 ```
 
-Restart the gateway, then prove it:
+Restart the gateway, then confirm the listener:
 
 ```bash
-curl -s http://100.x.y.z:8642/v1/models -H "Authorization: Bearer $API_SERVER_KEY"
+hermes-remote doctor
 ```
 
-**Expected:** `{"object":"list","data":[{"id":"...",...}]}`.
-`401` = key mismatch. Timeout = bound to `127.0.0.1`, which the phone can never reach.
+Its `后端` section probes the endpoint with the key and reports `鉴权通过`. If the section
+stays warn, the usual causes are: the gateway did not restart, the key in the client config
+differs from the one in the server config, or the listener is bound to `127.0.0.1` — which
+the phone can never reach. Confirm which by asking the user to hit the models endpoint from
+the server itself with the key in the `Authorization` header; a 401 means a key mismatch,
+a timeout means the bind address.
 
 ### 4. Configure the client
 
+`build` and `install` must run inside a checkout of this project (they need the `android/`
+project next to the CLI). Get the repo however the user prefers — the Code button on
+https://github.com/zyxyzhr/hermes-remote-kit, a ZIP download, or a git checkout of that URL.
+
 ```bash
-git clone https://github.com/zyxyzhr/hermes-remote-kit.git
 cd hermes-remote-kit
 hermes-remote init --base http://100.x.y.z:8642 --model mobile
 ```
@@ -127,7 +135,8 @@ Then the user opens the app, fills in address + key + model, and sends a message
 ## Verification (do not skip)
 
 - `hermes-remote --version` prints `0.1.0`.
-- `curl .../v1/models` returns JSON with a key and 401 without it.
+- `hermes-remote doctor` reports the backend as authenticated; the same endpoint answers 401
+  without the key, which proves auth is actually on.
 - `aapt2 dump badging <apk>` shows `package: name='dev.hermes.remote'` and the expected version.
 - An actual reply arrives on the phone. "APK built" is not proof the chain works.
 
