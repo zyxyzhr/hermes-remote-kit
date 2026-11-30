@@ -72,6 +72,10 @@ hermes-remote doctor
 
 会逐项检查 JDK / Android SDK / adb / Tailscale 节点 / 后端鉴权，红的先修，后面的必然是它引起的。
 
+<p align="center">
+  <img src="docs/images/doctor.png" width="600" alt="hermes-remote doctor 输出">
+</p>
+
 ### 2. 配置
 
 ```bash

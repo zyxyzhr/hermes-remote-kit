@@ -9,6 +9,10 @@
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![build](https://github.com/zyxyzhr/hermes-remote-kit/actions/workflows/build-apk.yml/badge.svg)
 
+<p align="center">
+  <img src="docs/images/app-chat.png" width="300" alt="Hermes Remote chat screen">
+</p>
+
 > Not an official Hermes project. It is the smallest working implementation of "Hermes Agent + Android WebView shell + Tailscale", plus a `doctor` command that tells you which leg of the chain is broken.
 
 ```
@@ -94,6 +98,10 @@ hermes-remote doctor
 ```
 
 It walks JDK → Android SDK → adb → Tailscale peers → backend auth. Fix the first red line; everything after it is downstream of that failure.
+
+<p align="center">
+  <img src="docs/images/doctor.png" width="600" alt="hermes-remote doctor output">
+</p>
 
 ### 2. Configure
 

@@ -264,9 +264,16 @@
   function md(s) {
     var parts = esc(s).split(/```/);
     var out = '';
+    // 围栏后面的语言标记（```json / ```bash）不是正文：白名单里的单词连换行一起丢掉，
+    // 否则手机端代码块第一行会多出一行 "text"。
+    var LANG = /^(text|plain|json|js|javascript|ts|typescript|bash|sh|shell|zsh|console|python|py|java|kotlin|sql|yaml|yml|toml|ini|html|css|xml|md|markdown|log|diff|go|rust|c|cpp|csharp|php|ruby|swift)$/i;
     for (var i = 0; i < parts.length; i++) {
       if (i % 2 === 1) {
-        out += '<pre>' + parts[i].replace(/^\n/, '') + '</pre>';
+        var body = parts[i].replace(/^\n/, '');
+        body = body.replace(/^([A-Za-z0-9_+#.-]{1,20})\n/, function (m, lang) {
+          return LANG.test(lang) ? '' : m;
+        });
+        out += '<pre>' + body + '</pre>';
       } else {
         out += parts[i]
           .replace(/`([^`]+)`/g, '<code>$1</code>')
