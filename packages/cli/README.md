@@ -19,4 +19,4 @@ npx hermes-remote-kit doctor
 
 依赖：JDK 17+、Android SDK（build-tools 34 + platforms;android-34）、Python 3.8+、可选 adb / Tailscale。
 
-完整文档见仓库 README 和 `docs/pitfalls.md`。
+完整文档见仓库 README 和 `docs/pitfalls.zh-CN.md`。

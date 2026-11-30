@@ -49,7 +49,7 @@ window.__onError(jobId, message)
       └ 没有在途 job + localStorage 有半截记录 → 提示「上次回复中断」
 ```
 
-三层幂等（历史 vs 快照前缀判等、短路分支也要标记、半截兜底加门）是这个项目 debug 花时间最多的地方，详见 `docs/pitfalls.md` 第 2 条。
+三层幂等（历史 vs 快照前缀判等、短路分支也要标记、半截兜底加门）是这个项目 debug 花时间最多的地方，详见 `docs/pitfalls.zh-CN.md` 第 2 条。
 
 ## 前台服务
 

@@ -26,7 +26,7 @@
 
 一个 3 个 Java 文件、一个 `index.html` 的 WebView 壳，不值得为它拉起 Gradle + AGP + 一堆插件。这里直接用 `javac → jar → d8 → aapt2 → zipalign → apksigner`，一条脚本 6 步出包，全程 10 秒。
 
-代价是脚本要自己处理 SDK 布局探测和 dex 塞入（`tools/add_dex.py`，因为 `jar uf` 会把 `resources.arsc` 压坏，Android 11+ 直接拒装）。这些坑都写进 `docs/pitfalls.md` 了。
+代价是脚本要自己处理 SDK 布局探测和 dex 塞入（`tools/add_dex.py`，因为 `jar uf` 会把 `resources.arsc` 压坏，Android 11+ 直接拒装）。这些坑都写进 `docs/pitfalls.zh-CN.md` 了。
 
 ## 装成一个 Hermes skill
 
@@ -38,7 +38,7 @@ hermes skills install zyxyzhr/hermes-remote-kit/hermes-remote
 ```
 
 然后直接说「帮我把 Hermes 装到手机上」。这个 skill 里带了按顺序的步骤、每一步的预期输出，
-以及 `docs/pitfalls.md` 里的坑 —— Agent 能自己纠错，而不是瞎猜。
+以及 `docs/pitfalls.zh-CN.md` 里的坑 —— Agent 能自己纠错，而不是瞎猜。
 
 ## 你需要什么
 
@@ -213,7 +213,7 @@ workflow 检测到 `KEYSTORE_BASE64` 就切到签名构建，产物名自动去�
 - [docs/tailscale.md](docs/tailscale.md) —— 组网、ACL、direct vs derp、idle 到底什么意思
 - [docs/gateway.md](docs/gateway.md) —— Hermes api_server 配置、鉴权、SSE
 - [docs/android-shell.md](docs/android-shell.md) —— WebView 壳、SSE 桥、在途恢复
-- [docs/pitfalls.md](docs/pitfalls.md) —— **踩过的坑，最值得看的一篇**
+- [docs/pitfalls.zh-CN.md](docs/pitfalls.zh-CN.md) —— **踩过的坑，最值得看的一篇**
 - [INSTALL-WITH-AGENT.md](INSTALL-WITH-AGENT.md) —— 给 Agent 的一键安装说明
 
 ## License
