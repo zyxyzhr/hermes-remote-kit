@@ -53,7 +53,7 @@ npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```bash
 git clone https://github.com/zyxyzhr/hermes-remote-kit.git
 cd hermes-remote-kit
-npx hermes-remote-kit doctor
+npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```
 
 > 两条路的 `doctor` / `init` / `build` / `install` 完全一样。区别只是 CLI 从哪来 ——
@@ -62,7 +62,7 @@ npx hermes-remote-kit doctor
 ### 1. 体检
 
 ```bash
-npx hermes-remote-kit doctor
+npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```
 
 会逐项检查 JDK / Android SDK / adb / Tailscale 节点 / 后端鉴权，红的先修，后面的必然是它引起的。
@@ -70,7 +70,7 @@ npx hermes-remote-kit doctor
 ### 2. 配置
 
 ```bash
-npx hermes-remote-kit init
+npx --yes github:zyxyzhr/hermes-remote-kit init
 ```
 
 问你要连哪台机器，写成 `android/assets/config.json`。**key 可以留空** —— App 首次启动会弹设置面板让你填，这样 key 不会躺在构建产物里。
@@ -78,7 +78,7 @@ npx hermes-remote-kit init
 ### 3. 出包
 
 ```bash
-npx hermes-remote-kit build
+npx --yes github:zyxyzhr/hermes-remote-kit build
 ```
 
 产物在 `android/build/hermes-remote-<version>.apk`。
@@ -86,13 +86,13 @@ npx hermes-remote-kit build
 没配签名会提示你生成 keystore（一条 `keytool` 命令，见下方「签名」）。只想先试：
 
 ```bash
-npx hermes-remote-kit build --debug   # 出未签名包，装不上但能验证编译
+npx --yes github:zyxyzhr/hermes-remote-kit build --debug   # 出未签名包，装不上但能验证编译
 ```
 
 ### 4. 装到手机
 
 ```bash
-npx hermes-remote-kit install
+npx --yes github:zyxyzhr/hermes-remote-kit install
 ```
 
 `adb install -r` 推过去。手机要开 USB 调试。
