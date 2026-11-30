@@ -79,9 +79,11 @@ echo ==^> [5/6] zipalign
 if errorlevel 1 goto err
 
 if /i "%~1"=="debug" (
-  copy /y build\app-aligned.apk build\hermes-remote-debug-unsigned.apk >nul
+  for /f "delims=" %%v in ('python tools\get_version.py') do set "VER=%%v"
+  if "!VER!"=="" set "VER=0.0.0"
+  copy /y build\app-aligned.apk "build\hermes-remote-!VER!-unsigned.apk" >nul
   echo.
-  echo OK %cd%\build\hermes-remote-debug-unsigned.apk
+  echo OK %cd%\build\hermes-remote-!VER!-unsigned.apk
   exit /b 0
 )
 

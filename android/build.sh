@@ -101,8 +101,10 @@ PROPS="$KS_DIR/keystore.properties"
 
 if [ "${1:-}" = "--debug" ]; then
   step "[6/6] 跳过签名（--debug）"
-  cp build/app-aligned.apk build/hermes-remote-debug-unsigned.apk
-  printf '\n\033[32mOK\033[0m %s\n' "$(pwd)/build/hermes-remote-debug-unsigned.apk"
+  VER="$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | head -1 | cut -d'"' -f2)"
+  UNSIGNED="build/hermes-remote-${VER}-unsigned.apk"
+  cp build/app-aligned.apk "$UNSIGNED"
+  printf '\n\033[32mOK\033[0m %s\n' "$(pwd)/$UNSIGNED"
   exit 0
 fi
 
