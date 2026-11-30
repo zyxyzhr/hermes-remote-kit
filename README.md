@@ -47,6 +47,40 @@ This kit exists for the cases where it does not fit:
 
 The honest summary: pick Telegram for convenience, pick this when messages must not transit anyone else's servers, when the IM app is unavailable where you live, or when you want the UI to be yours.
 
+## Alternatives
+
+Three other routes reach the same goal with less setup. If one of them fits, take it.
+
+| Approach | Setup | What you give up |
+|---|---|---|
+| Messaging gateway (Telegram / WhatsApp / Signal) | ~2 min | messages transit a third party; the UI is whatever the IM client renders; unavailable in some regions |
+| `tailscale serve` + browser | ~10 min | no background survival, no in-flight recovery after a network switch, browser chrome takes screen space, no real app icon |
+| PWA / TWA / Capacitor | 15–30 min | still a web view; brings back Gradle or the Capacitor toolchain; a PWA loses its state on refresh |
+| **This repo** | ~20 min + an APK build | Android only, and you maintain the build |
+
+**When the browser wins.** If you check in on your agent a few times a day, stop at
+`tailscale serve` and open the gateway UI from your phone. One command, works on iOS,
+nothing to sign, nothing to update. For most people that is the right answer — this repo
+adds nothing to that use case.
+
+**When this wins.** Four things a browser tab cannot do:
+
+- **In-flight recovery** — switch Wi-Fi to 5G, lock the phone, get killed by the OS, come
+  back and the reply that was streaming is still there instead of lost to a refresh.
+- **Connection state you control** — SSE drops and partial snapshots are handled
+  explicitly (see [pitfalls #1 and #2](docs/pitfalls.md)) instead of "reload the page".
+- **Foreground service** — a WebView shell can request a foreground service on
+  ColorOS/MIUI-class ROMs; a PWA has no equivalent API.
+- **The UI is yours** — no address bar, no browser chrome eating the input row, and the
+  chat renderer is one HTML file you can edit.
+
+Two skills in the hub cover the neighbouring paths, and both are worth reading before you
+decide: `openclaw-tailscale-remote-access` (ClawHub) sets up the Tailscale Serve route
+end to end, and `web-to-apk-research` (ClawHub) lays out the PWA → TWA → Capacitor decision
+matrix — where a hand-written WebView shell is filed under "high effort". This repository
+exists to argue that last entry down: the shell is three Java files and one HTML file, and
+it builds in about ten seconds without Gradle.
+
 ## Why no Gradle
 
 Three Java files and one `index.html` do not justify Gradle + AGP + a plugin graph. The build is `javac → jar → d8 → aapt2 → zipalign → apksigner`, six steps in one script, about ten seconds end to end.

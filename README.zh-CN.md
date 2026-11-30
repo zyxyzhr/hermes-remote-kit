@@ -22,6 +22,53 @@
            └──────────── hermes-remote build / install ────────────┘
 ```
 
+## 为什么不直接用 Telegram？
+
+Hermes 本身自带消息网关，手机上用 Telegram 找 Agent 是最省事的办法。如果这样够用，**就用它** ——
+比本项目省事，维护也比本项目好。
+
+这套东西只解决它不适用的场景：
+
+| | Telegram / WhatsApp 网关 | 本项目 |
+|---|---|---|
+| 消息路径 | 手机 → Telegram 服务器 → 你的机器 | 手机 → tailnet → 你的机器 |
+| 是否需要第三方账号 | 需要 | 不需要 |
+| 中国大陆可用 | 否（Telegram 被墙，WhatsApp 不稳） | 可以 |
+| 鉴权 | 你的 Telegram 账号 | 你自己的 API key |
+| 界面 | IM 客户端渲染成什么样就是什么样 | 改 `android/assets/index.html` |
+| 上手 | 约 2 分钟 | 约 20 分钟 |
+| 维护 | 无 | APK 要你自己重建 |
+
+结论说直白些：图省事就用 Telegram；消息不能过别人的服务器、或者你所在的地方用不了 IM、或者你想自己掌控界面，
+再考虑本项目。
+
+## 其他做法
+
+同样的事情还有三条路，配置成本都比这里低。如果够用，就用别的。
+
+| 做法 | 上手成本 | 代价 |
+|---|---|---|
+| 消息网关（Telegram / WhatsApp / Signal） | 约 2 分钟 | 消息经过第三方服务器；界面由 IM 客户端决定；部分地区不可用 |
+| `tailscale serve` + 浏览器 | 约 10 分钟 | 没有后台保活；切网后正在生成的回复丢失；浏览器界面占屏；没有真正的 App 图标 |
+| PWA / TWA / Capacitor | 15～30 分钟 | 仍然是 WebView；又把 Gradle 或 Capacitor 工具链带回来；PWA 刷新即丢状态 |
+| **本项目** | 约 20 分钟 + 构建 APK | 只有 Android；构建要你自己维护 |
+
+**什么时候用浏览器就够了。** 如果只是每天看几眼，`tailscale serve` 一条命令，手机浏览器打开
+gateway 的界面即可。iOS 能用，不用签名，不用更新。对大多数人这是正确答案 —— 本项目不会给你
+它本来就没提供的东西。
+
+**什么时候需要这个。** 四件浏览器标签页做不到的事：
+
+- **在途恢复** —— Wi-Fi 切 5G、锁屏、被系统杀掉，回来时正在流式输出的回复还在，而不是刷新没了。
+- **自己掌控连接状态** —— SSE 断流、半截快照都是显式处理的（见 [pitfalls 第 1、2 条](docs/pitfalls.zh-CN.md)），而不是「刷新一下试试」。
+- **前台服务** —— WebView 壳可以申请系统保活，ColorOS / MIUI 这类 ROM 上比 PWA 有得争。
+- **界面是自己的** —— 没有地址栏，没有浏览器界面挤压输入行，聊天渲染就是一个能改的 HTML 文件。
+
+Hub 里有两个相邻路径的 skill 值得先看：`openclaw-tailscale-remote-access`（ClawHub）把
+Tailscale Serve 那套从头配到尾；`web-to-apk-research`（ClawHub）给了 PWA → TWA → Capacitor 的
+决策矩阵，而「手写 WebView 壳」在其中被归为「高成本」。本项目存在的意义就是把这一项的成本压下去：
+壳就是三个 Java 文件加一个 HTML，不用 Gradle，十秒出包。
+
 ## 为什么不用 Gradle
 
 一个 3 个 Java 文件、一个 `index.html` 的 WebView 壳，不值得为它拉起 Gradle + AGP + 一堆插件。这里直接用 `javac → jar → d8 → aapt2 → zipalign → apksigner`，一条脚本 6 步出包，全程 10 秒。
