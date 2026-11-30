@@ -10,7 +10,7 @@
 ![build](https://github.com/zyxyzhr/hermes-remote-kit/actions/workflows/build-apk.yml/badge.svg)
 
 <p align="center">
-  <img src="docs/images/app-chat.png" width="300" alt="Hermes Remote chat screen">
+  <img src="docs/images/app-chat.gif" width="300" alt="Typing a message and watching the reply stream in over Tailscale">
 </p>
 
 > Not an official Hermes project. It is the smallest working implementation of "Hermes Agent + Android WebView shell + Tailscale", plus a `doctor` command that tells you which leg of the chain is broken.

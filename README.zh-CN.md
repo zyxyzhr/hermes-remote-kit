@@ -6,6 +6,10 @@
 
 ![status](https://img.shields.io/badge/android-8.0%2B-green) ![status](https://img.shields.io/badge/node-18%2B-green) ![license](https://img.shields.io/badge/license-MIT-blue)
 
+<p align="center">
+  <img src="docs/images/app-chat.gif" width="300" alt="输入一句话，回复从 Tailscale 那端流式打回来">
+</p>
+
 这不是 Hermes 官方项目，是一套把「Hermes Agent + 手机 WebView 壳 + Tailscale」拼起来能跑通的最小实现，附带一个 `doctor` 告诉你整条链路哪一段断了。
 
 ```
