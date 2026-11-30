@@ -48,16 +48,19 @@ cd hermes-remote-kit
 npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```
 
-**B. 从 npm 装**（如果已经发布）
+**B. 从 npm 装**（当前不可用）
 
 ```bash
-git clone https://github.com/zyxyzhr/hermes-remote-kit.git
-cd hermes-remote-kit
-npx --yes github:zyxyzhr/hermes-remote-kit doctor
+npx hermes-remote-kit doctor   # 包还没发布到 npm
 ```
+
+> npm 现在要求发布者持有**硬件安全密钥**（WebAuthn cross-platform authenticator，Windows Hello 不算），
+> 没有的话第一个版本就发不出去，所以这个包暂时只从 GitHub 分发。
 
 > 两条路的 `doctor` / `init` / `build` / `install` 完全一样。区别只是 CLI 从哪来 ——
 > `build` 命令需要在你 clone 下来的仓库目录里跑（它要找 `android/` 工程）。
+>
+> 想锁版本：`npx --yes github:zyxyzhr/hermes-remote-kit#v0.1.0 doctor`
 
 ### 1. 体检
 
