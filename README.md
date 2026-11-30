@@ -38,34 +38,34 @@
 
 ## 快速开始
 
-两种装法，选一个：
-
-**A. 直接从 GitHub 跑**（不需要 npm 账号，不依赖 registry）
+**A. 装成全局命令**（推荐 —— 装一次，任何目录都能用）
 
 ```bash
-git clone https://github.com/zyxyzhr/hermes-remote-kit.git
-cd hermes-remote-kit
+npm i -g github:zyxyzhr/hermes-remote-kit --install-links
+hermes-remote doctor
+```
+
+> `--install-links` 不能省。不加的话 npm 会把包造成指向 cache 临时目录的符号链接，
+> clone 目录一清理就变成空包，之后每条命令都报 `Cannot find module ...in\hermes-remote.js`。
+
+**B. 免安装，临时跑一次**
+
+```bash
 npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```
 
-**B. 从 npm 装**（当前不可用）
-
-```bash
-npx hermes-remote-kit doctor   # 包还没发布到 npm
-```
-
-> npm 现在要求发布者持有**硬件安全密钥**（WebAuthn cross-platform authenticator，Windows Hello 不算），
-> 没有的话第一个版本就发不出去，所以这个包暂时只从 GitHub 分发。
-
-> 两条路的 `doctor` / `init` / `build` / `install` 完全一样。区别只是 CLI 从哪来 ——
-> `build` 命令需要在你 clone 下来的仓库目录里跑（它要找 `android/` 工程）。
->
 > 想锁版本：`npx --yes github:zyxyzhr/hermes-remote-kit#v0.1.0 doctor`
+>
+> 这个包没发到 npm registry —— npm 现在要求发布者持有**硬件安全密钥**
+> （WebAuthn cross-platform authenticator，Windows Hello 和手机指纹都不算），
+> 所以只从 GitHub 分发。下面的命令用 `hermes-remote` 代指，A/B 任选一种前缀即可。
+>
+> `build` 和 `install` 要在 clone 下来的仓库目录里跑（它们要找 `android/` 工程）。
 
 ### 1. 体检
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit doctor
+hermes-remote doctor
 ```
 
 会逐项检查 JDK / Android SDK / adb / Tailscale 节点 / 后端鉴权，红的先修，后面的必然是它引起的。
@@ -73,7 +73,7 @@ npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ### 2. 配置
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit init
+hermes-remote init
 ```
 
 问你要连哪台机器，写成 `android/assets/config.json`。**key 可以留空** —— App 首次启动会弹设置面板让你填，这样 key 不会躺在构建产物里。
@@ -81,7 +81,7 @@ npx --yes github:zyxyzhr/hermes-remote-kit init
 ### 3. 出包
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit build
+hermes-remote build
 ```
 
 产物在 `android/build/hermes-remote-<version>.apk`。
@@ -89,13 +89,13 @@ npx --yes github:zyxyzhr/hermes-remote-kit build
 没配签名会提示你生成 keystore（一条 `keytool` 命令，见下方「签名」）。只想先试：
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit build --debug   # 出未签名包，装不上但能验证编译
+hermes-remote build --debug   # 出未签名包，装不上但能验证编译
 ```
 
 ### 4. 装到手机
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit install
+hermes-remote install
 ```
 
 `adb install -r` 推过去。手机要开 USB 调试。

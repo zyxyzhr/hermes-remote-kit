@@ -1,0 +1,17 @@
+# 打包排除项（npm 有 .npmignore 时不再回退到 .gitignore）
+# 构建产物和密钥绝不能进 tarball
+
+android/build/
+android/classes/
+android/keystore/
+android/*.apk
+android/assets/config.json
+*.apk
+*.keystore
+*.jks
+
+# 仓库元数据
+.git/
+.github/
+.gitignore
+.gitattributes

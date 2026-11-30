@@ -108,10 +108,25 @@ curl -s http://100.x.y.z:8642/v1/models -H "Authorization: Bearer $KEY"
 - `401` → key 不一致
 - 超时 → 绑错 IP 了（绑了 127.0.0.1 手机永远连不上）
 
+### 3.5 装 CLI
+
+```bash
+npm i -g github:zyxyzhr/hermes-remote-kit --install-links
+hermes-remote --version    # 预期打印 0.1.0
+```
+
+**`--install-links` 必须带**：缺了它 npm 会装出指向 cache 临时目录的悬空链接，包是空的，
+之后每条命令都报 `Cannot find module ...in\hermes-remote.js`。
+
+**预期**：`0.1.0`。本包未发布到 npm registry（发布需硬件安全密钥），只能从 GitHub 装。
+
+**失败回退**：不装也行，把下面所有 `hermes-remote` 换成
+`npx --yes github:zyxyzhr/hermes-remote-kit`。
+
 ### 4. 配客户端
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit init --base http://100.x.y.z:8642 --key "$KEY" --model mobile
+hermes-remote init --base http://100.x.y.z:8642 --key "$KEY" --model mobile
 ```
 
 **预期**：写入 `android/assets/config.json`，打印地址和模型。
@@ -121,7 +136,7 @@ npx --yes github:zyxyzhr/hermes-remote-kit init --base http://100.x.y.z:8642 --k
 ### 5. 出包
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit build
+hermes-remote build
 ```
 
 **预期**：最后一行 `OK .../hermes-remote-<version>.apk (NNNNNN bytes)`。
@@ -146,7 +161,7 @@ npx --yes github:zyxyzhr/hermes-remote-kit build
 
 ```bash
 adb devices            # 只应有一个 device，不能是 unauthorized
-npx --yes github:zyxyzhr/hermes-remote-kit install
+hermes-remote install
 ```
 
 **预期**：`Success`
@@ -170,7 +185,7 @@ npx --yes github:zyxyzhr/hermes-remote-kit install
 ### 8. 收尾
 
 ```bash
-npx --yes github:zyxyzhr/hermes-remote-kit doctor    # 应该全绿
+hermes-remote doctor    # 应该全绿
 ```
 
 然后给用户汇报三件事：APK 路径、服务器地址、验证结果。不要汇报你跑了哪些命令。
