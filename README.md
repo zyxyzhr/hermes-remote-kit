@@ -141,6 +141,19 @@ EOF
 
 之后 `build.sh` / `build.bat` 自动读取。**keystore 丢了就再也无法覆盖安装**，换机前务必备份。
 
+### 让 CI 出已签名包（可选）
+
+不配 secrets 时，Release 里只有未签名包，别人得自己 `apksigner sign` 才能装。想让下载即装，在仓库 Settings → Secrets and variables → Actions 里加四个：
+
+| Secret | 值 |
+|---|---|
+| `KEYSTORE_BASE64` | `base64 -w0 keystore/release.keystore` 的输出（Windows：`certutil -encodehex -f keystore\release.keystore out.txt 4`） |
+| `KEYSTORE_PASSWORD` | storePassword |
+| `KEYSTORE_ALIAS` | keyAlias |
+| `KEY_PASSWORD` | keyPassword |
+
+workflow 检测到 `KEYSTORE_BASE64` 就切到签名构建，产物名自动去掉 `-unsigned`。**base64 里就是私钥，只在自己的终端里生成和粘贴，不要经过任何聊天/日志。**
+
 ## 命令一览
 
 | 命令 | 作用 |
