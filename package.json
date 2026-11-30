@@ -1,14 +1,38 @@
 {
-  "name": "hermes-remote-kit-repo",
-  "private": true,
+  "name": "hermes-remote-kit",
+  "private": false,
   "version": "0.1.0",
-  "description": "Monorepo root: see packages/cli for the published CLI.",
-  "workspaces": ["packages/*"],
+  "description": "Put your Hermes Agent in your pocket: Android WebView shell + Tailscale wiring + a doctor that tells you which leg of the chain is broken.",
+  "keywords": [
+    "hermes",
+    "hermes-agent",
+    "android",
+    "tailscale",
+    "webview",
+    "llm",
+    "self-hosted"
+  ],
+  "license": "MIT",
+  "bin": {
+    "hermes-remote": "packages/cli/bin/hermes-remote.js"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zyxyzhr/hermes-remote-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zyxyzhr/hermes-remote-kit/issues"
+  },
+  "homepage": "https://github.com/zyxyzhr/hermes-remote-kit#readme",
   "scripts": {
     "doctor": "node packages/cli/bin/hermes-remote.js doctor",
     "build": "node packages/cli/bin/hermes-remote.js build",
-    "test": "echo \"see android/tools/*.js\""
-  },
-  "engines": { "node": ">=18" },
-  "license": "MIT"
+    "test": "node -e \"console.log('see android/tools/*.js for jsdom tests')\""
+  }
 }
