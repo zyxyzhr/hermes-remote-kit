@@ -34,7 +34,7 @@
 
 ```bash
 hermes skills tap add zyxyzhr/hermes-remote-kit
-hermes skills install hermes-remote
+hermes skills install zyxyzhr/hermes-remote-kit/hermes-remote
 ```
 
 然后直接说「帮我把 Hermes 装到手机上」。这个 skill 里带了按顺序的步骤、每一步的预期输出，

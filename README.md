@@ -59,7 +59,7 @@ If you already run Hermes Agent, let your agent do the setup:
 
 ```bash
 hermes skills tap add zyxyzhr/hermes-remote-kit
-hermes skills install hermes-remote
+hermes skills install zyxyzhr/hermes-remote-kit/hermes-remote
 ```
 
 Then just say *"put my Hermes on my phone"*. The skill carries the ordered steps, the
