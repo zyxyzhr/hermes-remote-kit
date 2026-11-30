@@ -12,6 +12,9 @@ on:
       - "android/**"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,21 +38,79 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME/build-tools"
 
-      - name: Build (unsigned)
+      # 可选：仓库配了 KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEYSTORE_ALIAS / KEY_PASSWORD
+      # 就出可直接安装的签名包；没配就出未签名包（自己 apksigner 签）。
+      - name: Restore keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::notice::没有 keystore secret，将构建未签名包"
+            exit 0
+          fi
+          mkdir -p android/keystore
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/keystore/release.keystore
+          printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$KS_PASS" "${KS_ALIAS:-hermes}" "${KEY_PASS:-$KS_PASS}" > android/keystore/keystore.properties
+          echo "keystore restored ($(stat -c%s android/keystore/release.keystore) bytes)"
+
+      - name: Build
+        id: build
         working-directory: android
         run: |
           chmod +x build.sh
-          ./build.sh --debug
-          ls -l build/
+          if [ -f keystore/release.keystore ]; then
+            ./build.sh
+            APK=$(ls build/hermes-remote-*.apk | grep -v unsigned | head -1)
+            SIGNED=true
+          else
+            ./build.sh --debug
+            APK=build/hermes-remote-debug-unsigned.apk
+            SIGNED=false
+          fi
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "signed=$SIGNED" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          ls -l "$APK"
 
       - name: Show badging
+        working-directory: android
         run: |
-          APK=$(ls android/build/hermes-remote-debug-unsigned.apk)
-          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$APK" | head -5
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "${{ steps.build.outputs.apk }}" | head -5
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: hermes-remote-unsigned
-          path: android/build/hermes-remote-debug-unsigned.apk
+          name: hermes-remote-apk
+          path: android/${{ steps.build.outputs.apk }}
           if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/${{ steps.build.outputs.apk }}
+          generate_release_notes: true
+          body: |
+            ## 安装
+
+            ${{ steps.build.outputs.signed == 'true' && '这个包**已签名**，可以直接 `adb install -r` 或点开安装。' || '**这是未签名包** —— 需要自己签一下才能装：' }}
+
+            ${{ steps.build.outputs.signed != 'true' && '```bash\napksigner sign --ks your.keystore --out signed.apk hermes-remote-0.1.0-unsigned.apk\n```' || '' }}
+
+            - sha256：`${{ steps.build.outputs.sha256 }}`
+            - 由 GitHub Actions 在 ubuntu 构建（JDK 17 + build-tools 34），与本地构建产物不保证字节一致
+
+            ## 自己构建（推荐）
+
+            ```bash
+            git clone https://github.com/${{ github.repository }}.git
+            cd ${{ github.event.repository.name }}
+            npx hermes-remote-kit doctor
+            npx hermes-remote-kit build
+            ```
+
+            说明见 [README](https://github.com/${{ github.repository }}#readme) 和 [docs/pitfalls.md](https://github.com/${{ github.repository }}/blob/main/docs/pitfalls.md)。
