@@ -89,46 +89,55 @@ jobs:
           path: android/${{ steps.build.outputs.apk }}
           if-no-files-found: error
 
-      # 重新打同一个 tag 时，先清掉旧的 asset，避免 Release 里堆一堆历史文件
-      - name: Prune stale release assets
+      # 用 gh CLI 显式写 release：softprops 在「release 已存在」时不会覆盖 notes
+      - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          NAME: ${{ steps.build.outputs.name }}
+          SHA: ${{ steps.build.outputs.sha256 }}
+          SIGNED: ${{ steps.build.outputs.signed }}
+          APK: android/${{ steps.build.outputs.apk }}
         run: |
-          TAG="${{ github.ref_name }}"
-          gh release view "$TAG" --json assets -q '.assets[].name' 2>/dev/null | while read -r a; do
-            [ -n "$a" ] && gh release delete-asset "$TAG" "$a" -y
-          done || true
+          if [ "$SIGNED" = "true" ]; then
+            INSTALL='**已签名**，直接 `adb install -r` 或点开安装。'
+          else
+            INSTALL='**未签名**，先自己签一下：'
+          fi
 
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: android/${{ steps.build.outputs.apk }}
-          generate_release_notes: true
-          body: |
-            ## 安装
+          cat > /tmp/body.md <<MD
+          ## 安装
 
-            `${{ steps.build.outputs.name }}`
+          \`$NAME\`
 
-            - 文件名带 `-unsigned` → **未签名**，先自己签：
-              ```bash
-              apksigner sign --ks your.keystore --out signed.apk ${{ steps.build.outputs.name }}
-              adb install -r signed.apk
-              ```
-            - 文件名不带 `-unsigned` → 已签名，直接 `adb install -r` 就行
+          $INSTALL
 
-            - sha256：`${{ steps.build.outputs.sha256 }}`
-            - 由 GitHub Actions 在 ubuntu 构建（JDK 17 + build-tools 34）；与本地构建产物不保证字节一致
+          \`\`\`bash
+          apksigner sign --ks your.keystore --out signed.apk $NAME
+          adb install -r signed.apk
+          \`\`\`
 
-            ## 自己构建（推荐，能用自己的签名）
+          - sha256：\`$SHA\`
+          - 由 GitHub Actions 在 ubuntu 构建（JDK 17 + build-tools 34），与本地构建产物不保证字节一致
 
-            ```bash
-            git clone https://github.com/${{ github.repository }}.git
-            cd ${{ github.event.repository.name }}
-            npx hermes-remote-kit doctor
-            npx hermes-remote-kit build
-            npx hermes-remote-kit install
-            ```
+          ## 自己构建（推荐，能用你自己的签名）
 
-            说明见 [README](https://github.com/${{ github.repository }}#readme)；踩坑清单见 [docs/pitfalls.md](https://github.com/${{ github.repository }}/blob/main/docs/pitfalls.md)。
+          \`\`\`bash
+          git clone https://github.com/${{ github.repository }}.git
+          cd ${{ github.event.repository.name }}
+          npx hermes-remote-kit doctor
+          npx hermes-remote-kit build
+          npx hermes-remote-kit install
+          \`\`\`
+
+          说明见 [README](https://github.com/${{ github.repository }}#readme)，踩坑清单见 [docs/pitfalls.md](https://github.com/${{ github.repository }}/blob/main/docs/pitfalls.md)。
+          MD
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file /tmp/body.md
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "$TAG" --notes-file /tmp/body.md
+          fi
+          echo "release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
