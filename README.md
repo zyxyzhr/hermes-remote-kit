@@ -1,132 +1,158 @@
 # hermes-remote-kit
 
-**把 Hermes Agent 装进口袋。** 一台常开的机器跑 Agent，一台手机随时用，中间用 Tailscale 打通 —— 不暴露公网端口，不需要云服务器。
+[English](README.md) | [中文](README.zh-CN.md)
 
-![status](https://img.shields.io/badge/android-8.0%2B-green) ![status](https://img.shields.io/badge/node-18%2B-green) ![license](https://img.shields.io/badge/license-MIT-blue)
+**Put your Hermes Agent in your pocket.** A machine that stays on hosts the agent; your phone talks to it over Tailscale. No public ports, no cloud relay, no third-party chat account in the middle.
 
-这不是 Hermes 官方项目，是一套把「Hermes Agent + 手机 WebView 壳 + Tailscale」拼起来能跑通的最小实现，附带一个 `doctor` 告诉你整条链路哪一段断了。
+![android](https://img.shields.io/badge/android-8.0%2B-green)
+![node](https://img.shields.io/badge/node-18%2B-green)
+![license](https://img.shields.io/badge/license-MIT-blue)
+![build](https://github.com/zyxyzhr/hermes-remote-kit/actions/workflows/build-apk.yml/badge.svg)
+
+> Not an official Hermes project. It is the smallest working implementation of "Hermes Agent + Android WebView shell + Tailscale", plus a `doctor` command that tells you which leg of the chain is broken.
 
 ```
    ┌──────────────┐        Tailscale (WireGuard)        ┌────────────────────┐
-   │   手机 App    │ ◄──────────────────────────────────► │  你的常开机器        │
-   │              │     100.x.y.z:8642  (无公网端口)      │                    │
-   │  WebView     │                                      │  Hermes gateway    │
-   │  ├ 聊天界面   │  ── POST /v1/chat/completions ──►    │  ├ api_server      │
-   │  ├ SSE 流     │  ◄── text/event-stream (delta) ──    │  ├ agent + tools    │
-   │  └ 多后端切换 │                                      │  └ SSE 10s 心跳     │
-   └──────────────┘                                      └────────────────────┘
-           ▲                                                      ▲
-           │  adb install                                          │
+   │  Phone app   │ ◄──────────────────────────────────► │  Your always-on    │
+   │              │     100.x.y.z:8642  (no public port) │  machine           │
+   │  WebView     │                                      │                    │
+   │  ├ chat UI   │  ── POST /v1/chat/completions ──►    │  Hermes gateway    │
+   │  ├ SSE stream│  ◄── text/event-stream (delta) ──    │  ├ api_server      │
+   │  └ backends  │                                      │  ├ agent + tools   │
+   └──────────────┘                                      │  └ SSE 10s keepalive│
+           ▲                                              └────────────────────┘
+           │  adb install                                          ▲
            └──────────── hermes-remote build / install ────────────┘
 ```
 
-## 为什么不用 Gradle
+## Why not just Telegram?
 
-一个 3 个 Java 文件、一个 `index.html` 的 WebView 壳，不值得为它拉起 Gradle + AGP + 一堆插件。这里直接用 `javac → jar → d8 → aapt2 → zipalign → apksigner`，一条脚本 6 步出包，全程 10 秒。
+Hermes already ships a messaging gateway, and Telegram is the laziest way to reach your agent from a phone. If that works for you, **use it** — it is less work and better maintained than this repo.
 
-代价是脚本要自己处理 SDK 布局探测和 dex 塞入（`tools/add_dex.py`，因为 `jar uf` 会把 `resources.arsc` 压坏，Android 11+ 直接拒装）。这些坑都写进 `docs/pitfalls.md` 了。
+This kit exists for the cases where it does not fit:
 
-## 你需要什么
-
-| 组件 | 要求 | 说明 |
+| | Telegram / WhatsApp gateway | This kit |
 |---|---|---|
-| JDK | **17+** | 只用一个，不需要额外装 JDK 8 |
-| Android SDK | build-tools 34 + platforms;android-34 | 只要命令行工具，不用 Android Studio |
-| Python | 3.8+ | 塞 dex 用，系统自带即可 |
-| Tailscale | 两端都装 | 手机端装 App，服务器端装客户端 |
-| Hermes Agent | 能跑 gateway | 需要 `api_server` 平台启用 |
+| Message path | phone → Telegram servers → your machine | phone → tailnet → your machine |
+| Third-party account | required | none |
+| Works from mainland China | no — Telegram is blocked, WhatsApp is unreliable | yes |
+| Auth | your Telegram account | your own API key |
+| UI | whatever the IM client renders | edit `android/assets/index.html` |
+| Setup | ~2 minutes | ~20 minutes |
+| Upkeep | none | you keep rebuilding the APK |
 
-## 快速开始
+The honest summary: pick Telegram for convenience, pick this when messages must not transit anyone else's servers, when the IM app is unavailable where you live, or when you want the UI to be yours.
 
-**A. 装成全局命令**（推荐 —— 装一次，任何目录都能用）
+## Why no Gradle
+
+Three Java files and one `index.html` do not justify Gradle + AGP + a plugin graph. The build is `javac → jar → d8 → aapt2 → zipalign → apksigner`, six steps in one script, about ten seconds end to end.
+
+The cost is that the script has to detect SDK layout and inject the dex itself (`android/tools/add_dex.py`, because `jar uf` recompresses `resources.arsc` and Android 11+ refuses to install it). Every such trap is written down in [docs/pitfalls.md](docs/pitfalls.md).
+
+## Requirements
+
+| Component | Version | Notes |
+|---|---|---|
+| JDK | **17+** | one JDK only; no separate JDK 8 needed (`javac --release 8`) |
+| Android SDK | build-tools 34 + `platforms;android-34` | command-line tools are enough, no Android Studio |
+| Python | 3.8+ | used to inject the dex |
+| Tailscale | both ends | app on the phone, client on the server |
+| Hermes Agent | gateway runnable | `api_server` platform enabled |
+
+## Quick start
+
+**A. Install as a global command** (recommended)
 
 ```bash
 npm i -g github:zyxyzhr/hermes-remote-kit --install-links
 hermes-remote doctor
 ```
 
-> `--install-links` 不能省。不加的话 npm 会把包造成指向 cache 临时目录的符号链接，
-> clone 目录一清理就变成空包，之后每条命令都报 `Cannot find module ...in\hermes-remote.js`。
+> `--install-links` is not optional. Without it npm links the global package to a
+> temporary clone under its cache directory; once that is cleaned up you get an empty
+> module and every command dies with `Cannot find module ...\bin\hermes-remote.js`.
 
-**B. 免安装，临时跑一次**
+**B. Run it once without installing**
 
 ```bash
 npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```
 
-> 想锁版本：`npx --yes github:zyxyzhr/hermes-remote-kit#v0.1.0 doctor`
+> Pin a version with `...hermes-remote-kit#v0.1.0`.
 >
-> 这个包没发到 npm registry —— npm 现在要求发布者持有**硬件安全密钥**
-> （WebAuthn cross-platform authenticator，Windows Hello 和手机指纹都不算），
-> 所以只从 GitHub 分发。下面的命令用 `hermes-remote` 代指，A/B 任选一种前缀即可。
+> This package is **not on the npm registry**: publishing now requires a hardware
+> security key (WebAuthn cross-platform authenticator — Windows Hello and phone
+> biometrics do not count), so it is distributed from GitHub only.
+> Commands below use `hermes-remote`; substitute either prefix from A or B.
 >
-> `build` 和 `install` 要在 clone 下来的仓库目录里跑（它们要找 `android/` 工程）。
+> `build` and `install` must run inside the cloned repo — they need the `android/` project.
 
-### 1. 体检
+### 1. Check the chain
 
 ```bash
 hermes-remote doctor
 ```
 
-会逐项检查 JDK / Android SDK / adb / Tailscale 节点 / 后端鉴权，红的先修，后面的必然是它引起的。
+It walks JDK → Android SDK → adb → Tailscale peers → backend auth. Fix the first red line; everything after it is downstream of that failure.
 
-### 2. 配置
+### 2. Configure
 
 ```bash
 hermes-remote init
 ```
 
-问你要连哪台机器，写成 `android/assets/config.json`。**key 可以留空** —— App 首次启动会弹设置面板让你填，这样 key 不会躺在构建产物里。
+Asks which machine to talk to and writes `android/assets/config.json`. **The key may stay empty** — the app prompts for it on first launch, so no key ends up inside the build artifact.
 
-### 3. 出包
+### 3. Build
 
 ```bash
 hermes-remote build
 ```
 
-产物在 `android/build/hermes-remote-<version>.apk`。
+Output: `android/build/hermes-remote-<version>.apk`.
 
-没配签名会提示你生成 keystore（一条 `keytool` 命令，见下方「签名」）。只想先试：
+Without a keystore it tells you how to create one (one `keytool` command, see [Signing](#signing)). To just check that it compiles:
 
 ```bash
-hermes-remote build --debug   # 出未签名包，装不上但能验证编译
+hermes-remote build --debug   # unsigned, not installable, but proves the toolchain
 ```
 
-### 4. 装到手机
+### 4. Install on the phone
 
 ```bash
 hermes-remote install
 ```
 
-`adb install -r` 推过去。手机要开 USB 调试。
+Wraps `adb install -r`. USB debugging must be on.
 
-### 5. 打开 App
+### 5. Open the app
 
-第一次打开会弹设置面板：填服务器地址（`http://100.x.y.z:8642`）、key、模型名。填完就能聊。
+First launch shows a settings panel: server address (`http://100.x.y.z:8642`), key, model name. Fill it in and start talking.
 
-## 让 Agent 帮你装
+## Let an agent do the install
 
-把这段贴给会执行命令的 Agent（Claude Code / Codex / Hermes 都可以）：
+Paste this into any agent that can run commands (Claude Code, Codex, Hermes):
 
 ```
-读 https://raw.githubusercontent.com/USER/hermes-remote-kit/main/INSTALL-WITH-AGENT.md
-按里面的步骤帮我把这套东西装起来。
-需要我提供的信息只有：服务器 Tailscale IP、API key。
-每一步跑完把输出给我看一眼再继续，失败了不要猜，按文档里的回退步骤走。
+Read https://raw.githubusercontent.com/zyxyzhr/hermes-remote-kit/main/INSTALL-WITH-AGENT.md
+and set this up for me by following it step by step.
+The only things I need to give you are my server's Tailscale IP and the API key.
+Show me the output of each step before moving on. If something fails, don't guess —
+use the fallback in the document.
 ```
 
-`INSTALL-WITH-AGENT.md` 里每一步都带预期输出和失败回退，Agent 可以自己纠错。
+Every step in `INSTALL-WITH-AGENT.md` carries an expected output and a fallback path, so the agent can correct itself instead of improvising.
 
-## 服务器端要做什么
+## Server side
 
-只需要启用 `api_server` 平台并设一个 key。完整配置见 `docs/gateway.md`，最小版本：
+Enable the `api_server` platform and set one key. Full config in [docs/gateway.md](docs/gateway.md); the minimum:
 
 ```yaml
-# ~/.hermes/config.yaml 或 profiles/<name>/config.yaml
+# ~/.hermes/config.yaml, or profiles/<name>/config.yaml
 platforms:
   api_server:
     enabled: true
-    host: 100.x.y.z        # 绑 Tailscale IP，不要绑 0.0.0.0
+    host: 100.x.y.z        # bind the Tailscale address, never 0.0.0.0
     port: 8642
     api_key: ${API_SERVER_KEY}
 ```
@@ -134,14 +160,14 @@ platforms:
 ```bash
 export API_SERVER_KEY="$(openssl rand -hex 24)"
 curl -s http://100.x.y.z:8642/v1/models -H "Authorization: Bearer $API_SERVER_KEY"
-# 期望：{"object":"list","data":[{"id":"mobile",...}]}
+# expect: {"object":"list","data":[{"id":"mobile",...}]}
 ```
 
-手机端 App 的 key 必须和这个 `api_key` 一致。
+The key in the phone app must match this `api_key`.
 
-## 签名
+## Signing
 
-首次出正式包前生成一套（**不要提交到仓库**，`.gitignore` 已经挡了）：
+Generate a keystore before the first real build (**never commit it** — `.gitignore` already blocks it):
 
 ```bash
 cd android
@@ -152,51 +178,53 @@ keytool -genkeypair -v -keystore keystore/release.keystore -alias hermes \
 
 cat > keystore/keystore.properties <<'EOF'
 storeFile=release.keystore
-storePassword=你自己设的密码
+storePassword=the-password-you-chose
 keyAlias=hermes
-keyPassword=你自己设的密码
+keyPassword=the-password-you-chose
 EOF
 ```
 
-之后 `build.sh` / `build.bat` 自动读取。**keystore 丢了就再也无法覆盖安装**，换机前务必备份。
+Both `build.sh` and `build.bat` pick it up automatically. **Lose the keystore and you can never upgrade-install over the app again** — back it up before changing machines.
 
-### 让 CI 出已签名包（可选）
+### Signed builds in CI (optional)
 
-不配 secrets 时，Release 里只有未签名包，别人得自己 `apksigner sign` 才能装。想让下载即装，在仓库 Settings → Secrets and variables → Actions 里加四个：
+Without secrets the release only carries an unsigned APK, so downloaders have to run `apksigner` themselves. To publish installable artifacts, add four secrets under Settings → Secrets and variables → Actions:
 
-| Secret | 值 |
+| Secret | Value |
 |---|---|
-| `KEYSTORE_BASE64` | `base64 -w0 keystore/release.keystore` 的输出（Windows：`certutil -encodehex -f keystore\release.keystore out.txt 4`） |
+| `KEYSTORE_BASE64` | `base64 -w0 keystore/release.keystore` (Windows: `certutil -encodehex -f keystore\release.keystore out.txt 4`) |
 | `KEYSTORE_PASSWORD` | storePassword |
 | `KEYSTORE_ALIAS` | keyAlias |
 | `KEY_PASSWORD` | keyPassword |
 
-workflow 检测到 `KEYSTORE_BASE64` 就切到签名构建，产物名自动去掉 `-unsigned`。**base64 里就是私钥，只在自己的终端里生成和粘贴，不要经过任何聊天/日志。**
+The workflow switches to a signed build as soon as `KEYSTORE_BASE64` exists and drops `-unsigned` from the artifact name. **That base64 is your private key** — generate and paste it in your own terminal, never through a chat window or a log.
 
-## 命令一览
+## Commands
 
-| 命令 | 作用 |
+| Command | What it does |
 |---|---|
-| `hermes-remote doctor` | 体检：JDK / SDK / adb / Tailscale / 后端鉴权 |
-| `hermes-remote init` | 交互式生成配置（支持 `--base --key --model --name --panel`） |
-| `hermes-remote build` | 构建 APK（`--debug` 出未签名包） |
-| `hermes-remote install` | adb 安装（可指定 apk 路径） |
+| `hermes-remote doctor` | check JDK / SDK / adb / Tailscale / backend auth, in chain order |
+| `hermes-remote init` | write the client config (`--base --key --model --name --panel`) |
+| `hermes-remote build` | build the APK (`--debug` for unsigned) |
+| `hermes-remote install` | install over adb (optional explicit APK path) |
 
-## 已知边界
+## Known limits
 
-- **只支持 Android 8.0+**（minSdk 28）。iOS 没有对应的壳，别问。
-- **WebView 壳不做 Markdown 全量渲染**：只处理代码块、行内 code、粗体。要加语法高亮得自己改 `assets/index.html` 里的 `md()`。
-- **图片附件不显示**：服务端的非流式路径会把 `MEDIA:` 换成 data URL，但流式路径不会，所以手机端看到的是本地路径文本。这是一个已知的坑，没有解决。
-- **后台保活靠前台服务**：ColorOS / MIUI 这类系统仍可能在长时间后台后杀进程，App 里做了在途回复恢复（`resumeJobs`），但保活不是 100%。
+These are real, not roadmap items.
 
-## 文档
+- **Android 8.0+ only** (minSdk 28). There is no iOS shell.
+- **No full Markdown rendering.** The WebView handles fenced code blocks, inline code and bold. For syntax highlighting, edit `md()` in `android/assets/index.html`.
+- **Image attachments do not render.** The server's non-streaming path rewrites `MEDIA:` into a data URL; the streaming path does not, so the phone shows a local path as text. Known and unsolved.
+- **Background survival depends on a foreground service.** ColorOS / MIUI may still kill the process after long backgrounding. In-flight replies are recovered via `resumeJobs`, but keep-alive is not guaranteed.
 
-- [docs/architecture.md](docs/architecture.md) —— 三端拓扑、数据流、为什么这么切
-- [docs/tailscale.md](docs/tailscale.md) —— 组网、ACL、direct vs derp、idle 到底什么意思
-- [docs/gateway.md](docs/gateway.md) —— Hermes api_server 配置、鉴权、SSE
-- [docs/android-shell.md](docs/android-shell.md) —— WebView 壳、SSE 桥、在途恢复
-- [docs/pitfalls.md](docs/pitfalls.md) —— **踩过的坑，最值得看的一篇**
-- [INSTALL-WITH-AGENT.md](INSTALL-WITH-AGENT.md) —— 给 Agent 的一键安装说明
+## Docs
+
+- [docs/architecture.md](docs/architecture.md) — three-tier topology, data flow, why it is cut this way
+- [docs/tailscale.md](docs/tailscale.md) — tailnet setup, ACLs, direct vs DERP, what "idle" really means
+- [docs/gateway.md](docs/gateway.md) — Hermes `api_server` config, auth, SSE
+- [docs/android-shell.md](docs/android-shell.md) — the WebView shell, the SSE bridge, resume logic
+- [docs/pitfalls.md](docs/pitfalls.md) — **the traps, the most useful page here**
+- [INSTALL-WITH-AGENT.md](INSTALL-WITH-AGENT.md) — step-by-step install written for an agent
 
 ## License
 
