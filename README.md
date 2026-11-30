@@ -38,10 +38,26 @@
 
 ## 快速开始
 
+两种装法，选一个：
+
+**A. 直接从 GitHub 跑**（不需要 npm 账号，不依赖 registry）
+
 ```bash
 git clone https://github.com/zyxyzhr/hermes-remote-kit.git
 cd hermes-remote-kit
+npx --yes github:zyxyzhr/hermes-remote-kit doctor
 ```
+
+**B. 从 npm 装**（如果已经发布）
+
+```bash
+git clone https://github.com/zyxyzhr/hermes-remote-kit.git
+cd hermes-remote-kit
+npx hermes-remote-kit doctor
+```
+
+> 两条路的 `doctor` / `init` / `build` / `install` 完全一样。区别只是 CLI 从哪来 ——
+> `build` 命令需要在你 clone 下来的仓库目录里跑（它要找 `android/` 工程）。
 
 ### 1. 体检
 

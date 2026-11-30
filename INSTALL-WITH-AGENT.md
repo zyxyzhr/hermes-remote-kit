@@ -111,7 +111,7 @@ curl -s http://100.x.y.z:8642/v1/models -H "Authorization: Bearer $KEY"
 ### 4. 配客户端
 
 ```bash
-npx hermes-remote-kit init --base http://100.x.y.z:8642 --key "$KEY" --model mobile
+npx --yes github:zyxyzhr/hermes-remote-kit init --base http://100.x.y.z:8642 --key "$KEY" --model mobile
 ```
 
 **预期**：写入 `android/assets/config.json`，打印地址和模型。
@@ -121,7 +121,7 @@ npx hermes-remote-kit init --base http://100.x.y.z:8642 --key "$KEY" --model mob
 ### 5. 出包
 
 ```bash
-npx hermes-remote-kit build
+npx --yes github:zyxyzhr/hermes-remote-kit build
 ```
 
 **预期**：最后一行 `OK .../hermes-remote-<version>.apk (NNNNNN bytes)`。
@@ -146,7 +146,7 @@ npx hermes-remote-kit build
 
 ```bash
 adb devices            # 只应有一个 device，不能是 unauthorized
-npx hermes-remote-kit install
+npx --yes github:zyxyzhr/hermes-remote-kit install
 ```
 
 **预期**：`Success`
@@ -170,7 +170,7 @@ npx hermes-remote-kit install
 ### 8. 收尾
 
 ```bash
-npx hermes-remote-kit doctor    # 应该全绿
+npx --yes github:zyxyzhr/hermes-remote-kit doctor    # 应该全绿
 ```
 
 然后给用户汇报三件事：APK 路径、服务器地址、验证结果。不要汇报你跑了哪些命令。
