@@ -28,6 +28,18 @@
 
 代价是脚本要自己处理 SDK 布局探测和 dex 塞入（`tools/add_dex.py`，因为 `jar uf` 会把 `resources.arsc` 压坏，Android 11+ 直接拒装）。这些坑都写进 `docs/pitfalls.md` 了。
 
+## 装成一个 Hermes skill
+
+如果你已经在用 Hermes Agent，让 Agent 自己干这活：
+
+```bash
+hermes skills tap add zyxyzhr/hermes-remote-kit
+hermes skills install hermes-remote
+```
+
+然后直接说「帮我把 Hermes 装到手机上」。这个 skill 里带了按顺序的步骤、每一步的预期输出，
+以及 `docs/pitfalls.md` 里的坑 —— Agent 能自己纠错，而不是瞎猜。
+
 ## 你需要什么
 
 | 组件 | 要求 | 说明 |

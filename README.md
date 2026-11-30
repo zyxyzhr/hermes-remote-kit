@@ -53,6 +53,19 @@ Three Java files and one `index.html` do not justify Gradle + AGP + a plugin gra
 
 The cost is that the script has to detect SDK layout and inject the dex itself (`android/tools/add_dex.py`, because `jar uf` recompresses `resources.arsc` and Android 11+ refuses to install it). Every such trap is written down in [docs/pitfalls.md](docs/pitfalls.md).
 
+## Install as a Hermes skill
+
+If you already run Hermes Agent, let your agent do the setup:
+
+```bash
+hermes skills tap add zyxyzhr/hermes-remote-kit
+hermes skills install hermes-remote
+```
+
+Then just say *"put my Hermes on my phone"*. The skill carries the ordered steps, the
+expected output of each one, and the traps from `docs/pitfalls.md` — so the agent
+self-corrects instead of improvising.
+
 ## Requirements
 
 | Component | Version | Notes |
